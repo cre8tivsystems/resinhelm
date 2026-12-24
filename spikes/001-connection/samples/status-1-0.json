@@ -1,0 +1,26 @@
+{
+  "Status": {
+    "CurrentStatus": [
+      1
+    ],
+    "ReleaseFilm": 20372,
+    "TempOfUVLED": 32.672149658203125,
+    "TimeLapseStatus": 1,
+    "HeatStatus": 0,
+    "TempOfTank": 33,
+    "TempTargetTank": 30,
+    "PrintInfo": {
+      "Status": 0,
+      "CurrentLayer": 0,
+      "TotalLayer": 0,
+      "CurrentTicks": 0,
+      "TotalTicks": 0,
+      "ErrorNumber": 0,
+      "Filename": "example-filename",
+      "TaskId": ""
+    }
+  },
+  "MainboardID": "0000000000000000",
+  "TimeStamp": 1700000000,
+  "Topic": "sdcp/status/0000000000000000"
+}

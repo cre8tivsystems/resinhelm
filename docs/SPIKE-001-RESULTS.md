@@ -1,6 +1,6 @@
 # Spike 001 results
 
-**Status: in progress.** Brief: [`SPIKE-001.md`](SPIKE-001.md). How to run each test: [`spikes/001-connection/README.md`](../spikes/001-connection/README.md).
+**Status: complete. Go ahead, with changes.** Brief: [`SPIKE-001.md`](SPIKE-001.md). How to run each test: [`spikes/001-connection/README.md`](../spikes/001-connection/README.md).
 
 **Setup:** Saturn 4 Ultra 16K, firmware V1.5.9, protocol V3.0.0, tested from a Windows PC on the same network on 2026-12-24.
 
@@ -12,9 +12,9 @@
 | 4 | Ten restarts while idle | **Pass.** 10 of 10 returned to 0 slots |
 | 5 | Second viewer | **Pass.** Twice, the count went 0, 1, 2, 1, 0 |
 | 6 | Printer power cycle while running | **Pass.** Reconnected by itself after 29 seconds |
-| 7 | Two-minute network drop | Not run |
+| 7 | Two-minute network drop | **Pass, but one camera slot leaked.** Status and camera both came back by themselves |
 
-## Findings so far
+## Findings
 
 **Discovery needs retries.** Broadcast discovery, and once a lookup by IP, got no reply when the question was sent once through one network adapter. It worked after we repeated the question and sent the broadcast from every adapter. We don't know which change fixed it.
 
@@ -28,7 +28,11 @@
 
 **A second viewer works and releases its slot.** The second viewer was ffmpeg over UDP, not ffplay, and it ended normally both times. The first viewer kept running throughout: its longest gaps between frames were 1 and 0.6 seconds, and it missed 7 and 135 packets.
 
-**The picture looked clean, even around lost packets.** The video is 1280x720 H.264. In test 5 the second viewer decoded 900 frames in about 30 seconds and missed 118 packets. About 15 frames were dropped. No damage was visible in the frames we looked at just before and after the losses. The scene was almost still, which could hide damage, so this needs another look during a print.
+**A network drop leaks a camera slot.** ffmpeg gave up about 16 seconds after the last frame and could not tell the printer it was leaving. The connection was down for about 3.5 minutes, partly because retries are up to 30 seconds apart. When it returned, the printer still counted the old viewer. The program opened a new stream, which made 2 of 2, and later closed it cleanly, but the old slot stayed in use. It was still in use about 18 minutes after the drop. Two drops with the camera open could therefore block the camera until a power cycle.
+
+**The test program did not notice that leak.** It checks for a stuck slot only after an attempt that got no frames, and this one had frames before the drop.
+
+**The picture looked clean, even around lost packets.** The video is 1280x720 H.264. In test 5 the second viewer decoded 900 frames in about 30 seconds and missed 118 packets. About 15 frames were dropped. No damage was visible in the frames we looked at just before and after the losses. The scene was almost still, which could hide damage.
 
 **The stream's timestamps run about 11 times too fast.** Each frame is stamped about 0.367 seconds after the last, but frames arrive about 30 times a second. A 60-second recording limit therefore stopped after about 6 seconds. Use the arrival time or a frame count, not the stream's own clock.
 
@@ -40,13 +44,27 @@
 
 **A power cycle needs no help.** The program noticed the loss, failed two connection attempts, and connected on the third. The printer then reported self-check for about 20 seconds before idle. The slot count was 0 before and after. A client should treat self-check as "not ready", not as an error.
 
+**A normal finish passes through "stopping".** After the last layer the print status went to 7 (stopping) for about 21 seconds, then to 9 (complete) as the printer became idle. Status 7 alone does not mean that someone stopped the print.
+
 **The first picture took 3.3 to 3.7 seconds** in the ten runs after the printer restart. It took 9 to 10 seconds in the two sessions before it. The cause of the difference is unknown.
 
 ## Not known yet
 
-- Whether an interrupted network connection leaks a slot
-- How visible the packet loss is when the picture is moving
+- Whether a slot leaked by a network drop ever frees itself, and whether a power cycle clears it. A power cycle did clear the slots leaked by TCP
+- Whether a longer ffmpeg timeout would let it survive a short outage and still release its slot
+- Whether opening the camera before layer 3 causes problems. We did not try it- How visible the packet loss is when the picture is moving
 
 ## Recommendation
 
-Pending test 7.
+**Go ahead, with changes.** One program held live status and one camera stream through a full print and left the printer clean. It also recovered from a power cycle and a network drop. The leaked slot after a network drop is the main risk, and the camera design needs to allow for it:
+
+1. **Track our own viewers against the printer's count.** After a reconnect, a count higher than our own means a slot has leaked. Show this to the user.
+2. **Protect the last free slot.** If a slot has leaked, warn before opening the camera again, because another drop could block it until a power cycle.
+3. **Test a longer ffmpeg timeout** before building the camera. If ffmpeg can wait out a short outage, it may keep its slot or release it properly.
+4. **Use UDP only,** share one stream per printer, and always stop ffmpeg by asking it to quit.
+5. **Ignore the stream's own timestamps,** and re-encode or repair the stream before recording it.
+6. **Repeat discovery requests on every network adapter,** and keep adding by IP as the fallback.
+
+## Differences from the PRD
+
+The "Known printer behaviour" table in [`PRD.md`](PRD.md) has been updated with what we confirmed, what we added and what is still untested.
