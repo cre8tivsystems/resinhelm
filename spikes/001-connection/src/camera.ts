@@ -11,9 +11,12 @@ export interface CameraOptions {
   slowStopMs?: number;
 }
 
+/** Expected when joining a stream partway through, or after a lost packet. */
+const CHATTER = /^\[h264 @|^Last message repeated|max delay reached/;
+
 /**
  * One camera viewer. Events: "frames" (first frame seen), "gap" (ms), "warning"
- * (text), "slow-stop", "exit" ({ code, signal, expected })
+ * (text), "chatter" (routine ffmpeg text), "lost" (packets), "slow-stop", "exit" ({ code, signal, expected })
  *
  * The printer frees a camera slot only when the viewer says goodbye, so ffmpeg is
  * always asked to quit by sending "q". Signals are avoided because on Windows
@@ -22,6 +25,9 @@ export interface CameraOptions {
 export class Camera extends EventEmitter {
   frames = 0;
   longestGapMs = 0;
+  missedPackets = 0;
+  firstFrameMs: number | undefined;
+  private readonly openedAt = Date.now();
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly gapLimitMs: number;
   private readonly slowStopMs: number;
@@ -61,9 +67,14 @@ export class Camera extends EventEmitter {
       buffer = lines.pop() ?? "";
       for (const line of lines) if (/^\d+,/.test(line)) this.onFrame();
     });
-    this.child.stderr.setEncoding("utf8").on("data", (text: string) => {
-      for (const line of text.split(/\r?\n/)) if (line.trim()) this.emit("warning", line.trim());
+    let errors = "";
+    this.child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      errors += chunk;
+      const lines = errors.split(/\r?\n/);
+      errors = lines.pop() ?? "";
+      for (const line of lines) this.onText(line.trim());
     });
+    this.child.stderr.on("end", () => this.onText(errors.trim()));
     this.finished = new Promise((resolve) => {
       const finish = (code: number | null, signal: string | null) => {
         if (this.exited) return;
@@ -100,7 +111,18 @@ export class Camera extends EventEmitter {
     this.child.kill("SIGKILL");
   }
 
+  private onText(line: string): void {
+    if (!line) return;
+    const missed = /RTP: missed (\d+) packets/.exec(line);
+    if (missed) {
+      this.missedPackets += Number(missed[1]);
+      this.emit("lost", this.missedPackets);
+    }
+    this.emit(missed || CHATTER.test(line) ? "chatter" : "warning", line);
+  }
+
   private onFrame(): void {
+    this.firstFrameMs ??= Date.now() - this.openedAt;
     if (this.frames === 0) this.emit("frames");
     else this.longestGapMs = Math.max(this.longestGapMs, Date.now() - this.lastFrameAt);
     this.frames++;

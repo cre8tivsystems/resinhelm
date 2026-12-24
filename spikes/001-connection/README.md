@@ -4,7 +4,7 @@ A throwaway, read-only test for one SDCP 3 resin printer. It answers one questio
 
 **What it sends to the printer:** requests for status (0) and attributes (1). With `--video-command` it also switches the camera stream on and off (386). Every other command is refused in `src/sdcp.ts`, so it can't start, stop or change a print.
 
-**Tested so far:** the simulated printer in `test/`, on Linux. Lookup by IP and live status have also worked on a real Saturn 4 Ultra 16K (firmware V1.5.9) during a print. The camera has not been tried on a real printer yet.
+**Tested so far:** the simulated printer in `test/`, on Linux. On Windows with a real Saturn 4 Ultra 16K (firmware V1.5.9), discovery, live status and a 45-second camera session have worked during a print, and the camera slot was released. A full print has not been tried yet.
 
 ## Before you start
 
@@ -40,7 +40,7 @@ Each run saves a full log and a summary in `logs/`. That folder is ignored by gi
 
 1. **Connect.** Run `discover`, then `watch`. Note the firmware version.
 2. **Full print, status.** Start `watch`, then start the print from the printer. At the end, press Ctrl+C. Pass: `longestSilenceWhileConnectedSeconds` is 60 or less. Also note `droppedConnections`.
-3. **Full print, camera.** The same run. Pass: `cameraFrames` is high and `cameraUnexpectedExits` is 0. Any gap over 30 seconds is in the log.
+3. **Full print, camera.** The same run. Pass: `cameraFrames` is high and `cameraUnexpectedExits` is 0. Any gap over 30 seconds is in the log. Note `missedVideoPackets` too: frames are counted without checking the picture, so a high number means some were damaged.
 4. **Ten restarts while idle.** Run `node src/watch.ts <printer IP> --camera now --seconds 45` ten times. Pass: `streamCountReturned` is `true` every time.
 5. **Second viewer.** With `watch` running and the camera open, run `ffplay -rtsp_transport udp rtsp://<printer IP>:554/video` in another window. Close it by pressing `q` in the video window. Pass: the slot count rises, then returns.
 6. **Printer power cycle.** While idle, run `watch --camera off`, then turn the printer off and on. Pass: it reconnects by itself.

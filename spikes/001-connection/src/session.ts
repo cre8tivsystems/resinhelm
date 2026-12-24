@@ -36,6 +36,8 @@ export class Session {
     forcedKills: 0,
     frames: 0,
     longestFrameGapMs: 0,
+    missedPackets: 0,
+    firstFrameMs: undefined as number | undefined,
     streamsAtStart: undefined as number | undefined,
     streamsPeak: undefined as number | undefined,
     streamsNow: undefined as number | undefined,
@@ -92,6 +94,8 @@ export class Session {
       cameraForcedKills: t.forcedKills,
       cameraFrames: t.frames,
       longestFrameGapSeconds: seconds(t.longestFrameGapMs),
+      secondsToFirstFrame: t.firstFrameMs === undefined ? null : seconds(t.firstFrameMs),
+      missedVideoPackets: t.missedPackets,
       streamCountAtStart: t.streamsAtStart ?? null,
       streamCountPeak: t.streamsPeak ?? null,
       streamCountAtEnd: t.streamsNow ?? null,
@@ -179,7 +183,18 @@ export class Session {
     const camera = new Camera({ ...this.o.camera, url });
     this.camera = camera;
     const openedAt = Date.now();
-    camera.on("frames", () => this.o.log("camera: frames arriving"));
+    camera.on("frames", () => {
+      this.totals.firstFrameMs ??= camera.firstFrameMs;
+      this.o.log("camera: frames arriving");
+    });
+    let lossReportedAt = 0;
+    camera.on("lost", (count: number) => {
+      if (Date.now() - lossReportedAt < 30_000) return;
+      lossReportedAt = Date.now();
+      this.o.log(`camera: ${count} video packets missed so far`);
+    });
+    // Kept in the log file, but not shown.
+    camera.on("chatter", (text: string) => this.o.log("", { ffmpeg: text }));
     camera.on("gap", (ms: number) => this.o.log(`camera: no new frames for ${Math.round(ms / 1000)}s`));
     camera.on("warning", (text: string) => this.o.log(`ffmpeg: ${text}`));
     camera.on("slow-stop", async () => {
@@ -192,6 +207,7 @@ export class Session {
     });
     camera.on("exit", (e: { code: number | null; expected: boolean }) => {
       this.totals.frames += camera.frames;
+      this.totals.missedPackets += camera.missedPackets;
       this.totals.longestFrameGapMs = Math.max(this.totals.longestFrameGapMs, camera.longestGapMs);
       if (this.o.videoCommand && this.connection.isOpen) this.connection.send(CMD_VIDEO_STREAM, { Enable: 0 });
       if (e.expected) return this.o.log(`camera: closed cleanly after ${camera.frames} frames`);

@@ -143,6 +143,22 @@ test("gives up on a camera that keeps failing", async () => {
   assert.equal(opens, 4);
 });
 
+test("lost packets are counted, and routine ffmpeg text stays off the screen", async () => {
+  // Written in pieces, as a real pipe can deliver it.
+  const script = `
+    const parts = ["[h264 @ 1] no fr", "ame!\\n[in#0/rtsp @ 1] RTP: mis", "sed 15 packets\\n[in#0/rtsp @ 1] RTP: missed 4 packets\\nreal ", "problem\\n"];
+    const next = () => parts.length ? (process.stderr.write(parts.shift()), setTimeout(next, 50)) : console.log("0, 1");
+    next();
+    process.stdin.once("data", () => process.exit(0));`;
+  const s = run({ mode: "now", camera: { url: printer.cameraUrl, command: process.execPath, prefixArgs: ["-e", script, "--"] } });
+  await until(() => logged("frames arriving"), "frames");
+  await s.stop();
+  assert.equal(s.summary().missedVideoPackets, 19);
+  assert.ok(s.summary().secondsToFirstFrame !== null);
+  assert.ok(logged("ffmpeg: real problem"));
+  assert.ok(!logged("no frame!"));
+});
+
 test("ffmpeg is forced to stop only when the operator agrees", async () => {
   const stubborn = ["-e", "setInterval(()=>console.log('0, 1'),50)", "--"];
   let asked = 0;
