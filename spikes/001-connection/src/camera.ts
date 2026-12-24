@@ -6,7 +6,6 @@ export interface CameraOptions {
   command?: string;
   /** Arguments placed before ffmpeg's own; used by the tests. */
   prefixArgs?: string[];
-  transport?: "udp" | "tcp";
   gapLimitMs?: number;
   slowStopMs?: number;
 }
@@ -46,7 +45,9 @@ export class Camera extends EventEmitter {
       [
         ...(o.prefixArgs ?? []),
         "-hide_banner", "-loglevel", "warning", "-nostats",
-        "-rtsp_transport", o.transport ?? "udp",
+        // UDP only. A Saturn 4 Ultra 16K (V1.5.9) refuses TCP, and each refused
+        // attempt left a camera slot stuck until the printer was restarted.
+        "-rtsp_transport", "udp",
         "-timeout", "15000000", // microseconds
         "-i", o.url,
         "-map", "0:v:0", "-c", "copy",

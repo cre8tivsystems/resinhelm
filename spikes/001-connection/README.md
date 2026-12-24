@@ -28,7 +28,6 @@ node src/watch.ts <printer IP>
 |---|---|
 | `--camera now` | Open the camera while the printer is idle too. It still waits for layer 3 if a print is running |
 | `--camera off` | Status only |
-| `--transport tcp` | Try this if frames never arrive |
 | `--video-command` | Try this if the camera won't open without it |
 | `--seconds 30` | Stop by itself after 30 seconds |
 
@@ -47,6 +46,8 @@ Each run saves a full log and a summary in `logs/`. That folder is ignored by gi
 7. **Network drop.** With the camera open, disconnect the computer from the network for two minutes. Pass: it reconnects. Note what happens to the slot count.
 
 The slot count is checked every 30 seconds, so give it that long to change.
+
+The camera works over UDP only. A Saturn 4 Ultra 16K on V1.5.9 refused TCP, and each attempt left a slot stuck, so don't try `-rtsp_transport tcp` in other tools either.
 
 If a slot gets stuck, wait until the printer is idle before power-cycling it.
 

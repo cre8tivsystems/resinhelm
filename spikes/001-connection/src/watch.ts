@@ -13,7 +13,6 @@ const usage = `Usage: node src/watch.ts <printer IP> [options]
   --camera <print|now|off>   print: from layer 3 to the end of a print (default)
                              now: also while the printer is idle
                              off: status only
-  --transport <udp|tcp>      how to carry the camera stream (default udp)
   --video-command            ask the printer to enable the stream first (command 386)
   --seconds <n>              stop after n seconds
   --mainboard-id <id>        only if the printer doesn't answer the lookup`;
@@ -29,7 +28,6 @@ function readArgs() {
       allowPositionals: true,
       options: {
         camera: { type: "string", default: "print" },
-        transport: { type: "string", default: "udp" },
         "video-command": { type: "boolean", default: false },
         seconds: { type: "string" },
         "mainboard-id": { type: "string" },
@@ -44,7 +42,6 @@ const { values, positionals } = readArgs();
 const ip = positionals[0] ?? "";
 if (!isIPv4(ip)) fail("Give the printer's IP address.");
 if (!["print", "now", "off"].includes(values.camera)) fail("--camera must be print, now or off.");
-if (values.transport !== "udp" && values.transport !== "tcp") fail("--transport must be udp or tcp.");
 const seconds = values.seconds === undefined ? undefined : Number(values.seconds);
 if (seconds !== undefined && !(seconds > 0)) fail("--seconds must be a positive number.");
 if (values.camera !== "off" && spawnSync("ffmpeg", ["-version"]).status !== 0) {
@@ -71,7 +68,7 @@ const session = new Session({
     mainboardId: values["mainboard-id"] ?? printer?.mainboardId ?? "",
     connectionId: printer?.connectionId ?? "",
   },
-  camera: { url: `rtsp://${ip}:554/video`, transport: values.transport },
+  camera: { url: `rtsp://${ip}:554/video` },
   mode: values.camera as CameraMode,
   videoCommand: values["video-command"],
   log,

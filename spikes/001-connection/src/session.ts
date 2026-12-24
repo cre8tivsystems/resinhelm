@@ -24,6 +24,9 @@ export class Session {
   private busy = false;
   private reopenAt = 0;
   private failures = 0;
+  private gaveUp = false;
+  /** Slots in use before an attempt that ended without any frames. */
+  private slotsBeforeFailure: number | undefined;
   private stopping = false;
   private lastLine = "";
   private lastStreams = "";
@@ -132,6 +135,7 @@ export class Session {
     if (this.busy || this.stopping) return;
     const want = cameraWanted(this.o.mode, status);
     const open = this.camera?.running ?? false;
+    // Failures are forgiven when a print ends, but a stuck slot is not.
     if (!want) this.failures = 0;
     if (want === open || (want && Date.now() < this.reopenAt)) return;
     this.busy = true;
@@ -148,7 +152,7 @@ export class Session {
 
   private async openCamera(): Promise<void> {
     const max = this.o.maxReopens ?? 3;
-    if (this.failures > max) return;
+    if (this.failures > max || this.gaveUp) return;
 
     // Never open on a guess: an extra viewer over the limit can jam the camera.
     const reply = this.connection.waitFor((m) => m.kind === "attributes", 5000);
@@ -158,6 +162,11 @@ export class Session {
     if (now?.kind !== "attributes" || now.streams === undefined || now.maxStreams === undefined) {
       this.reopenAt = Date.now() + 5_000;
       this.o.log("camera: waiting for the printer to report its camera slots");
+      return;
+    }
+    if (this.slotsBeforeFailure !== undefined && now.streams > this.slotsBeforeFailure) {
+      this.gaveUp = true;
+      this.o.log("camera: the failed attempt left a slot in use, so it won't be tried again. If the count stays up, restart the printer when it is idle.");
       return;
     }
     if (now.streams >= now.maxStreams) {
@@ -178,6 +187,7 @@ export class Session {
       if (r.videoUrl) url = sameHost(r.videoUrl, url);
     }
 
+    const slotsBefore = now.streams;
     this.totals.cameraOpens++;
     this.o.log(`camera: opening (attempt ${this.failures + 1})`);
     const camera = new Camera({ ...this.o.camera, url });
@@ -212,6 +222,7 @@ export class Session {
       if (this.o.videoCommand && this.connection.isOpen) this.connection.send(CMD_VIDEO_STREAM, { Enable: 0 });
       if (e.expected) return this.o.log(`camera: closed cleanly after ${camera.frames} frames`);
       this.totals.cameraUnexpectedExits++;
+      this.slotsBeforeFailure = camera.frames === 0 ? slotsBefore : undefined;
       // A drop after a long good run isn't part of a pattern of failures.
       this.failures = Date.now() - openedAt > 10 * 60_000 ? 1 : this.failures + 1;
       this.reopenAt = Date.now() + (this.o.reopenDelayMs ?? 5_000) * this.failures;

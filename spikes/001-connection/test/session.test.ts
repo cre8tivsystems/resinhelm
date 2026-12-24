@@ -134,6 +134,15 @@ test("learns the mainboard ID when the lookup got no answer", async () => {
   await until(() => logged("idle"), "idle");
 });
 
+test("one failed attempt that leaves a slot stuck is not repeated", async () => {
+  const s = run({ mode: "now", camera: { url: printer.cameraUrl, command: process.execPath, prefixArgs: ["-e", "process.exit(1)", "--"] } });
+  await until(() => s.totals.cameraOpens === 1, "first attempt");
+  printer.slots = 1;
+  await until(() => logged("left a slot in use"), "message");
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(s.totals.cameraOpens, 1);
+});
+
 test("gives up on a camera that keeps failing", async () => {
   const s = run({ mode: "now", camera: { url: printer.cameraUrl, command: process.execPath, prefixArgs: ["-e", "process.exit(1)", "--"] } });
   await until(() => logged("giving up"), "giving up");
