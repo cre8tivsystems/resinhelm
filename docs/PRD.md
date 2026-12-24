@@ -1,0 +1,154 @@
+# ResinHelm: product requirements
+
+**Status:** draft for the first release (v0.1)
+**License:** MIT
+**Repository:** https://github.com/cre8tivsystems/resinhelm
+
+## Problem
+
+FDM printers running Klipper have Moonraker (an API) and Fluidd (a web interface). Networked resin printers such as the Elegoo Saturn 4 Ultra 16K have neither. Existing open source projects each cover part of the gap. None we found combines multiple printers, control, camera, Docker and login on stock firmware.
+
+## Goal
+
+ResinHelm is a small service that anyone can install and run on their own network, which:
+
+1. lets them monitor and control their resin printers in a browser, and
+2. exposes a documented API that other software can build on.
+
+It must be useful by itself, with no cloud account.
+
+## Not in the first release
+
+- Print history, statistics and notifications
+- Slicing or file conversion
+- Plugins
+- Printer brands or protocols other than SDCP 3
+- Cloud relay or hosted remote access
+- Modified printer firmware
+- Starting a print (planned soon after v0.1, with a confirmation step)
+
+## First-release requirements
+
+### Printers
+- Discover printers by network broadcast.
+- Add a printer by IP address. This must work without discovery.
+- Rename and remove printers. Saved printers survive a restart.
+- Recognise a saved printer by its mainboard ID if its IP address changes.
+
+### Status
+- Show every printer on one page: state, file name, progress, current and total layers, time remaining, temperatures and errors.
+- Push changes to the browser without a page refresh.
+- Show clearly when a printer is offline and when its data was last updated.
+- Show a separate "preheating" state when a job is active at layer 0. The 16K can sit there for minutes on a cold vat.
+
+### Camera
+- Open at most one stream per printer and share it with all viewers.
+- Release the stream cleanly when the last viewer leaves and when the service stops.
+- Show the printer's stream count and explain when only a power cycle will recover it.
+
+### Files
+- List, upload and delete files, with upload progress and cancel.
+- Report an upload as ready only when the printer has finished checking it.
+
+### Control
+- Pause, resume and stop. Stop asks for confirmation.
+- Report success only after the printer's state confirms it.
+
+## Architecture
+
+TypeScript throughout.
+
+```
+Browser UI ----\
+                >-- public API -- core (state, camera, auth) -- driver interface --+-- SDCP 3 driver -- printers
+Other clients -/                                                                   +-- simulated printer
+```
+
+Rules:
+
+1. **The web interface uses only the public API.** No private endpoints.
+2. **Protocol details stay in the driver.** The API uses its own vocabulary, not SDCP codes. Unknown codes are reported as `unknown` with the raw value in a diagnostics field.
+3. **The service holds the only connection it needs to each printer.** Clients never connect to a printer through it directly.
+4. **A simulated printer ships in the repo** and backs the automated tests.
+
+### API outline
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/v1/printers` | List printers with current status |
+| POST | `/api/v1/printers` | Add by IP address |
+| PATCH, DELETE | `/api/v1/printers/{id}` | Rename, remove |
+| POST | `/api/v1/discovery` | Search the network |
+| GET | `/api/v1/printers/{id}/camera` | Shared live stream |
+| GET, POST | `/api/v1/printers/{id}/files` | List, upload |
+| DELETE | `/api/v1/printers/{id}/files/{fileId}` | Delete |
+| POST | `/api/v1/printers/{id}/pause`, `/resume`, `/stop` | Control |
+| GET | `/api/v1/events` | Live updates |
+| GET | `/api/v1/health` | Service health |
+
+The API is described in an OpenAPI file in the repo. Breaking changes need a new version prefix.
+
+### Draft printer states
+
+`offline`, `idle`, `preparing`, `preheating`, `printing`, `pausing`, `paused`, `stopping`, `transferring`, `checking_file`, `error`, `unknown`
+
+## Security
+
+The printers accept commands from anyone on the network without a login, so the service must not widen that exposure.
+
+- By default, listen only on the local computer. Login is optional in this mode.
+- Refuse to listen on the network until a password is set. No default password.
+- Require authentication on every route and live connection except login and health.
+- Offer revocable API tokens for other software.
+- Check the request origin so that other websites open in the user's browser can't send commands.
+- Do not offer a pass-through for raw printer commands.
+- Document how to use HTTPS through a reverse proxy or tunnel. Do not recommend exposing the service directly to the internet.
+
+## Running it
+
+- **Local:** one command, with documented prerequisites.
+- **Docker:** one image and a Compose example.
+- Discovery uses a network broadcast, so the Docker example uses host networking. Adding by IP is the documented fallback.
+- Settings live in one data folder, mounted as a volume in Docker.
+- On shutdown, close camera streams before exiting. The container's stop timeout must allow for this.
+
+## Known printer behaviour
+
+These come from other projects' published notes and code, mostly from one 16K on firmware V1.5.6. **Confirm each on our own printers before relying on it.**
+
+| Behaviour | What it means for us |
+|---|---|
+| At most two camera streams are allowed | One shared stream per printer |
+| A viewer that is killed can leave its slot in use until a power cycle | Clean shutdown is a release requirement |
+| Opening the camera in the first few layers can jam it | Wait until about layer 3 |
+| A file can be listed before it is ready to print | Wait for the printer to leave its transfer state |
+| Deleting a missing file still reports success | Re-read the file list to confirm |
+| File size is not available through the protocol | Do not promise it in the interface |
+| 128 KiB upload chunks were faster than 1 MiB on one Saturn 4 Ultra | Make chunk size a setting and measure |
+
+## Milestones
+
+| Milestone | Done when |
+|---|---|
+| 0. Hardware test | The brief in `SPIKE-001.md` passes |
+| 1. Status | Two or more printers show live status and recover from a power cycle; the simulated printer runs in CI |
+| 2. Camera | Two viewers share one stream through a full print with no leaked slots |
+| 3. Files and control | Upload, delete, pause, resume and stop work on a real 16K |
+| 4. v0.1 release | Login, Docker image, install guide and API reference are done; someone outside the project has installed it |
+
+## Risks
+
+- **Firmware updates change behaviour.** Record tested firmware versions in the README and keep sanitised message samples as test data.
+- **Upkeep outgrows available time.** Hold the scope above; say in the README that support is best-effort.
+- **Licensing.** Reuse code only from projects with compatible licenses such as MIT, and keep their notices. Use GPL, AGPL and unlicensed projects, including the original ChitUI, only to learn what exists. Do not copy their code.
+
+## Open questions
+
+1. Which firmware versions our test printers run
+
+## References
+
+- SDCP 3 specification: https://github.com/cbd-tech/SDCP-Smart-Device-Control-Protocol-V3.0.0
+- Notes from a real 16K (MIT): https://github.com/alfiedennen/sdcp-saturn-4-ultra
+- Home Assistant integration (MIT): https://github.com/danielcherubini/elegoo-homeassistant
+- stl-library, source of the upload measurements (MIT): https://github.com/codeStev/stl-library
