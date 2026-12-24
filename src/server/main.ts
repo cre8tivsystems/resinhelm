@@ -1,10 +1,13 @@
 import { fileURLToPath } from "node:url";
+import fastifyStatic from "@fastify/static";
 import { buildApp } from "./app.ts";
 import { HOST, readPort } from "./config.ts";
 
-const app = buildApp({
-  webRoot: fileURLToPath(new URL("../../dist/web", import.meta.url)),
-  logger: true,
+const app = buildApp({ logger: true });
+
+// Registered here, not in buildApp: Jest can't load this plugin on Node 22.
+app.register(fastifyStatic, {
+  root: fileURLToPath(new URL("../../dist/web", import.meta.url)),
 });
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
