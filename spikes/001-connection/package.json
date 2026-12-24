@@ -1,0 +1,24 @@
+{
+  "name": "resinhelm-spike-001",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Read-only connection and camera test for SDCP 3 resin printers",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "discover": "node src/discover.ts",
+    "watch": "node src/watch.ts",
+    "samples": "node src/samples.ts",
+    "test": "node --test --test-timeout=180000 \"test/*.test.ts\"",
+    "typecheck": "tsc"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/ws": "^8.18.2",
+    "typescript": "^7.1.2",
+    "ws": "^8.23.4"
+  }
+}

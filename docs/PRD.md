@@ -114,17 +114,22 @@ The printers accept commands from anyone on the network without a login, so the 
 
 ## Known printer behaviour
 
-These come from other projects' published notes and code, mostly from one 16K on firmware V1.5.6. **Confirm each on our own printers before relying on it.**
+Most of these came from other projects' published notes and code, mainly from one 16K on firmware V1.5.6. The "Checked" column shows what [spike 001](SPIKE-001-RESULTS.md) found on our Saturn 4 Ultra 16K with firmware V1.5.9. **Confirm anything marked "Not tested" before relying on it.**
 
-| Behaviour | What it means for us |
-|---|---|
-| At most two camera streams are allowed | One shared stream per printer |
-| A viewer that is killed can leave its slot in use until a power cycle | Clean shutdown is a release requirement |
-| Opening the camera in the first few layers can jam it | Wait until about layer 3 |
-| A file can be listed before it is ready to print | Wait for the printer to leave its transfer state |
-| Deleting a missing file still reports success | Re-read the file list to confirm |
-| File size is not available through the protocol | Do not promise it in the interface |
-| 128 KiB upload chunks were faster than 1 MiB on one Saturn 4 Ultra | Make chunk size a setting and measure |
+| Behaviour | Checked | What it means for us |
+|---|---|---|
+| At most two camera streams are allowed | Reported limit is 2; two at once worked | One shared stream per printer |
+| A viewer that leaves without saying goodbye can keep its slot | Yes, after a network drop. Still in use 18 minutes later | Clean shutdown is a release requirement. After a reconnect, compare the printer's count with our own and warn about a leaked slot |
+| The camera refuses TCP, and each attempt leaks a slot | Yes. A power cycle cleared it | Use UDP only |
+| The camera stream's timestamps run about 11 times too fast | Yes | Use arrival time or frame counts |
+| Opening the camera in the first few layers can jam it | Not tested. Opening at layer 3 worked | Wait until layer 3 |
+| A normal finish reports "stopping" before "complete" | Yes, for about 21 seconds | Don't report a finished print as stopped |
+| The printer reports a self-check after it starts | Yes, for about 20 seconds | Show it as not ready, not as an error |
+| One discovery request may get no reply | Yes | Repeat it, and send it from every network adapter |
+| A file can be listed before it is ready to print | Not tested | Wait for the printer to leave its transfer state |
+| Deleting a missing file still reports success | Not tested | Re-read the file list to confirm |
+| File size is not available through the protocol | Not tested | Do not promise it in the interface |
+| 128 KiB upload chunks were faster than 1 MiB on one Saturn 4 Ultra | Not tested | Make chunk size a setting and measure |
 
 ## Milestones
 
