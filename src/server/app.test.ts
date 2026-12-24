@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "@jest/globals";
 import type { FastifyInstance } from "fastify";
 import { buildApp } from "./app.ts";
-import { DEFAULT_PORT, readPort } from "./config.ts";
+import { DEFAULT_PORT, HOST, readPort } from "./config.ts";
 
 describe("health", () => {
   let app: FastifyInstance | undefined;
@@ -18,9 +18,11 @@ describe("health", () => {
 
   test("GET /api/v1/health answers ok", async () => {
     app = buildApp();
-    const response = await app.inject("/api/v1/health");
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ status: "ok" });
+    // Not app.inject: Jest can't load it on Node 22.
+    const url = await app.listen({ host: HOST, port: 0 });
+    const response = await fetch(`${url}/api/v1/health`);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "ok" });
   });
 });
 
