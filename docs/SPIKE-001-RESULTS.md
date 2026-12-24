@@ -11,7 +11,7 @@
 | 3 | Camera from layer 3 to the end of a print | Not run. A 45-second session during a print worked |
 | 4 | Ten restarts while idle | **Pass.** 10 of 10 returned to 0 slots |
 | 5 | Second viewer | **Pass.** Twice, the count went 0, 1, 2, 1, 0 |
-| 6 | Printer power cycle while running | Not run |
+| 6 | Printer power cycle while running | **Pass.** Reconnected by itself after 29 seconds |
 | 7 | Two-minute network drop | Not run |
 
 ## Findings so far
@@ -34,6 +34,8 @@
 
 **A new viewer can join between keyframes.** ffmpeg then reports a missing PPS and shows nothing until the next keyframe. Copying the stream straight to an MKV file produced a file that would not decode; decoding and re-encoding worked.
 
+**A power cycle needs no help.** The program noticed the loss, failed two connection attempts, and connected on the third. The printer then reported self-check for about 20 seconds before idle. The slot count was 0 before and after. A client should treat self-check as "not ready", not as an error.
+
 **The first picture took 3.3 to 3.7 seconds** in the ten runs after the printer restart. It took 9 to 10 seconds in the two sessions before it. The cause of the difference is unknown.
 
 ## Not known yet
@@ -44,4 +46,4 @@
 
 ## Recommendation
 
-Pending tests 2, 3, 6 and 7.
+Pending tests 2, 3 and 7.
