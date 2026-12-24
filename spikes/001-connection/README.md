@@ -4,7 +4,7 @@ A throwaway, read-only test for one SDCP 3 resin printer. It answers one questio
 
 **What it sends to the printer:** requests for status (0) and attributes (1). With `--video-command` it also switches the camera stream on and off (386). Every other command is refused in `src/sdcp.ts`, so it can't start, stop or change a print.
 
-**Tested so far:** only against the simulated printer in `test/`, on Linux. It has not yet been run against a real printer, or on Windows or macOS.
+**Tested so far:** the simulated printer in `test/`, on Linux. Lookup by IP and live status have also worked on a real Saturn 4 Ultra 16K (firmware V1.5.9) during a print. The camera has not been tried on a real printer yet.
 
 ## Before you start
 
