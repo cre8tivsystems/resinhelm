@@ -1,0 +1,33 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "**",
+      "!!spikes",
+      "!!dist",
+      "!!coverage",
+      "!**/*.md",
+      "!package-lock.json"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space"
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": ["**/spikes/**"],
+                "message": "Spike code is throwaway. Product code must not import it."
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

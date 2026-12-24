@@ -1,0 +1,35 @@
+# Contributing to ResinHelm
+
+## Set up
+
+You need Git and Node.js 22.18 or newer.
+
+| Task              | Command         |
+| ----------------- | --------------- |
+| Install           | `npm ci`        |
+| Start the service | `npm start`     |
+| Run all checks    | `npm run check` |
+
+`npm start` builds the web page, then serves it at http://127.0.0.1:4780. Only your own computer can connect. Set `RESINHELM_PORT` to use another port.
+
+`npm run check` runs type checking, linting, tests and the web build. The same command runs on every pull request, on Linux and Windows. `npm run format` fixes formatting.
+
+While you work on the page, run `npm run dev` in one terminal and `npm run dev:web` in another. Both reload when you save. `dev:web` expects the service on its default port.
+
+## Layout
+
+- `src/server`: the service
+- `src/web`: the web page. It uses only the public API
+- `src/shared`: API types used by both
+- `spikes`: throwaway experiments. Product code must not import from here, and the linter checks this
+
+## Rules
+
+- **One issue per pull request.** Show how each "Done when" item is met.
+- **Ask before adding a library.** Say in one sentence why it is needed.
+- **Use the simulated printer** for development and tests once it exists (issue #9).
+- **Keep private data out.** This repository is public. Don't include IP addresses, printer IDs, print file names or raw logs, in code, issues or pull requests.
+
+## Licensing
+
+ResinHelm uses the MIT license. Reuse code only from projects with compatible licenses such as MIT, and keep their notices. You may look at GPL, AGPL and unlicensed projects, including the original ChitUI, to learn what exists. Do not copy their code.
