@@ -52,7 +52,8 @@
 
 - Whether a slot leaked by a network drop ever frees itself, and whether a power cycle clears it. A power cycle did clear the slots leaked by TCP
 - Whether a longer ffmpeg timeout would let it survive a short outage and still release its slot
-- Whether opening the camera before layer 3 causes problems. We did not try it- How visible the packet loss is when the picture is moving
+- Whether opening the camera before layer 3 causes problems. We did not try it
+- How visible the packet loss is when the picture is moving
 
 ## Recommendation
 
