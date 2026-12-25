@@ -7,7 +7,8 @@
       "!!dist",
       "!!coverage",
       "!**/*.md",
-      "!package-lock.json"
+      "!package-lock.json",
+      "!docs/openapi.json"
     ]
   },
   "formatter": {

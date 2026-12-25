@@ -86,7 +86,7 @@ Rules:
 | GET | `/api/v1/events` | Live updates |
 | GET | `/api/v1/health` | Service health |
 
-The API is described in an OpenAPI file in the repo. Breaking changes need a new version prefix.
+The API is described in an OpenAPI file in the repo: [`openapi.json`](openapi.json). Breaking changes need a new version prefix.
 
 ### Draft printer states
 
@@ -126,6 +126,7 @@ Most of these came from other projects' published notes and code, mainly from on
 | A normal finish reports "stopping" before "complete" | Yes, for about 21 seconds | Don't report a finished print as stopped |
 | The printer reports a self-check after it starts | Yes, for about 20 seconds | Show it as not ready, not as an error |
 | Preheating has no documented code. The 16K sends `HeatStatus`, `TempOfTank` and `TempTargetTank`, which the SDCP specification doesn't describe | Fields seen, but only with a warm vat: `HeatStatus` was always 0 and the tank was above its target | Before the first exposure, show preheating when `HeatStatus` is not 0 or the tank is below its target. Confirm this on a cold vat |
+| An idle printer still reports its last job, for example layer 969 of 969 | Yes | Show no job while the printer is idle |
 | One discovery request may get no reply | Yes | Repeat it, and send it from every network adapter |
 | A file can be listed before it is ready to print | Not tested | Wait for the printer to leave its transfer state |
 | Deleting a missing file still reports success | Not tested | Re-read the file list to confirm |

@@ -268,12 +268,12 @@ describe("waiting between attempts", () => {
   test("grows while a printer accepts connections but never answers", async () => {
     driver = connect({ ...FAST, silenceLimitMs: 30, retryMaxMs: 10_000 });
     printer.answering = false;
+    const started = Date.now();
     driver.start();
-    await sleep(1_500);
-    // Waits of 20, 40, 80, 160, 320 and 640 ms leave room for six or so.
-    // At a fixed 20 ms there would be about thirty.
-    expect(printer.connections).toBeGreaterThan(2);
-    expect(printer.connections).toBeLessThan(9);
+    await until(() => printer.connections >= 6);
+    // The waits are 20, 40, 80, 160 and 320 ms. At a fixed 20 ms, all of this
+    // would take about 250 ms. A slow computer can only make it take longer.
+    expect(Date.now() - started).toBeGreaterThan(600);
   });
 
   test("starts again from the shortest wait after a valid status", async () => {
@@ -285,8 +285,8 @@ describe("waiting between attempts", () => {
     });
     printer.answering = false;
     driver.start();
-    // Without a reset, the next wait would be at least 640 ms.
-    await until(() => printer.connections >= 5);
+    // Six are lost, so without a reset the next wait would be 1,280 ms.
+    await until(() => printer.connections >= 7);
     printer.answering = true;
     await until((s) => s.state === "idle");
 
@@ -294,6 +294,6 @@ describe("waiting between attempts", () => {
     await until((s) => s.state === "offline");
     const lostAt = Date.now();
     await until((s) => s.state === "idle");
-    expect(Date.now() - lostAt).toBeLessThan(400);
+    expect(Date.now() - lostAt).toBeLessThan(1_000);
   });
 });

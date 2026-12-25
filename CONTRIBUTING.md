@@ -22,6 +22,10 @@ While you work on the page, run `npm run dev` in one terminal and `npm run dev:w
 
 To use the service with it, set `RESINHELM_SIMULATOR=1` before `npm start`. The service then contacts only this computer, never a real printer, and keeps a separate list of printers.
 
+## API
+
+[`docs/openapi.json`](docs/openapi.json) describes the API. It is made from the routes and from the schemas in `src/shared/api.ts`. After changing either, run `npm run openapi` and commit the file. A test fails if you forget.
+
 ## Data folder
 
 Saved printers go in `data`, which git ignores. Set `RESINHELM_DATA` to use another folder. The files contain printer IDs and addresses, so don't share them.

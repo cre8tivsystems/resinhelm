@@ -115,7 +115,7 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
   const machine = Array.isArray(status.CurrentStatus)
     ? status.CurrentStatus
     : [status.CurrentStatus];
-  // The printer reports 0 of 0 when there is no job.
+  // The printer reports 0 of 0 when it hasn't had a job yet.
   const totalLayers = count(print.TotalLayer) || null;
   const layer = totalLayers === null ? null : count(print.CurrentLayer);
   const temperatures = {
@@ -124,23 +124,27 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
     uvLed: number(status.TempOfUVLED),
   };
   const error = readError(print.ErrorNumber);
+  const state = readState({
+    machine,
+    print: print.Status,
+    // Not the layer shown: that one is empty when the total is missing.
+    layer: count(print.CurrentLayer),
+    heating: isHeating(status.HeatStatus, temperatures),
+    failed: error !== null,
+  });
+  // An idle printer still reports its last job.
+  const job =
+    state === "idle"
+      ? { fileName: null, layer: null, totalLayers: null }
+      : { fileName: nonEmpty(print.Filename), layer, totalLayers };
 
   return {
-    state: readState({
-      machine,
-      print: print.Status,
-      // Not the layer shown: that one is empty when the total is missing.
-      layer: count(print.CurrentLayer),
-      heating: isHeating(status.HeatStatus, temperatures),
-      failed: error !== null,
-    }),
-    fileName: nonEmpty(print.Filename),
-    layer,
-    totalLayers,
+    state,
+    ...job,
     progress:
-      layer === null || totalLayers === null
+      job.layer === null || job.totalLayers === null
         ? null
-        : Math.min(1, layer / totalLayers),
+        : Math.min(1, job.layer / job.totalLayers),
     estimatedRemainingMs: machine.includes(MACHINE.printing)
       ? remaining(count(print.CurrentTicks), count(print.TotalTicks))
       : null,

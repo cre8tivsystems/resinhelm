@@ -38,6 +38,7 @@
     "format": "biome check --write",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "openapi": "node src/server/write-openapi.ts",
     "simulator": "node src/simulator/main.ts"
   }
 }

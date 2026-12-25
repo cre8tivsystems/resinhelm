@@ -41,6 +41,7 @@ export type RegistryErrorCode =
   | "address_not_allowed"
   | "no_printer_found"
   | "invalid_name"
+  | "search_failed"
   | "unknown_printer"
   | "not_running";
 
@@ -48,8 +49,12 @@ export type RegistryErrorCode =
 export class RegistryError extends Error {
   readonly code: RegistryErrorCode;
 
-  constructor(code: RegistryErrorCode, message: string) {
-    super(message);
+  constructor(
+    code: RegistryErrorCode,
+    message: string,
+    options?: ErrorOptions,
+  ) {
+    super(message, options);
     this.code = code;
   }
 }
@@ -65,6 +70,7 @@ export class PrinterRegistry {
   private readonly drivers = new Map<string, PrinterDriver>();
   /** Exists while running, and ends a search when stopped. */
   private running: AbortController | undefined;
+  private readonly listeners = new Set<() => void>();
   private searching: Promise<FoundPrinter[]> | undefined;
   private relocateTimer: NodeJS.Timeout | undefined;
 
@@ -94,6 +100,12 @@ export class PrinterRegistry {
     clearInterval(this.relocateTimer);
     for (const driver of this.drivers.values()) driver.stop();
     this.drivers.clear();
+  }
+
+  /** Calls the listener after every change. Returns a function that ends it. */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
   list(): Printer[] {
@@ -176,9 +188,18 @@ export class PrinterRegistry {
   private async search(): Promise<FoundPrinter[]> {
     const { signal } = this.requireRunning();
     // Two searches at once would only send more requests.
-    this.searching ??= this.protocol.search(signal).finally(() => {
-      this.searching = undefined;
-    });
+    this.searching ??= this.protocol
+      .search(signal)
+      .catch((cause) => {
+        throw new RegistryError(
+          "search_failed",
+          "The search could not be sent. Check this computer's network connection.",
+          { cause },
+        );
+      })
+      .finally(() => {
+        this.searching = undefined;
+      });
     const found = (await this.searching).filter(({ address }) =>
       this.isAllowed(address),
     );
@@ -215,6 +236,11 @@ export class PrinterRegistry {
   private save(printers: SavedPrinter[]): void {
     this.store.save(printers);
     this.saved = printers;
+    this.changed();
+  }
+
+  private changed(): void {
+    for (const listener of this.listeners) listener();
   }
 
   private connect({ id, address, mainboardId }: SavedPrinter): void {
@@ -222,6 +248,7 @@ export class PrinterRegistry {
     if (!this.isAllowed(address)) return;
     const driver = this.protocol.createDriver(address, mainboardId);
     this.drivers.set(id, driver);
+    driver.onUpdate(() => this.changed());
     driver.start();
   }
 
