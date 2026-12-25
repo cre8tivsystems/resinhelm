@@ -16,9 +16,14 @@ You need Git and Node.js 22.18 or newer.
 
 While you work on the page, run `npm run dev` in one terminal and `npm run dev:web` in another. Both reload when you save. `dev:web` expects the service on its default port.
 
+## Simulated printer
+
+`npm run simulator` starts a simulated SDCP 3 printer on your own computer, on the usual printer port. It plays a full print every 30 seconds. Add `-- finish`, `-- power-cycle` or `-- silent` to play something else.
+
 ## Layout
 
-- `src/server`: the service
+- `src/server`: the service. Everything specific to SDCP 3 stays in `src/server/printers/sdcp3-*`, behind the interface in `driver.ts`
+- `src/simulator`: the simulated printer
 - `src/web`: the web page. It uses only the public API
 - `src/shared`: API types used by both
 - `spikes`: throwaway experiments. Product code must not import from here, and the linter checks this
@@ -27,7 +32,7 @@ While you work on the page, run `npm run dev` in one terminal and `npm run dev:w
 
 - **One issue per pull request.** Show how each "Done when" item is met.
 - **Ask before adding a library.** Say in one sentence why it is needed.
-- **Use the simulated printer** for development and tests once it exists (issue #9).
+- **Use the simulated printer** for development and tests.
 - **Keep private data out.** This repository is public. Don't include IP addresses, printer IDs, print file names or raw logs, in code, issues or pull requests.
 
 ## Licensing

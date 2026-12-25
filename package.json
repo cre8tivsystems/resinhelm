@@ -13,7 +13,8 @@
     "fastify": "^5.12.10",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "typebox": "^1.4.12"
+    "typebox": "^1.4.12",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.12",
@@ -21,6 +22,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
     "jest": "^30.5.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
@@ -35,6 +37,7 @@
     "lint": "biome ci",
     "format": "biome check --write",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "check": "npm run typecheck && npm run lint && npm test && npm run build"
+    "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "simulator": "node src/simulator/main.ts"
   }
 }
