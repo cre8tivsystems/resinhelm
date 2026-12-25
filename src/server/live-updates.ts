@@ -33,6 +33,8 @@ export class LiveUpdates {
 
   /** Takes over a response until the client leaves. */
   add(response: ServerResponse): void {
+    // Read first: if this fails, nothing has been sent yet.
+    const first = this.event();
     const client: Client = { response, full: false, behind: false };
     this.clients.add(client);
     response.on("close", () => this.remove(client));
@@ -48,7 +50,7 @@ export class LiveUpdates {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-store",
     });
-    this.write(client, this.event());
+    this.write(client, first);
     // Shows a broken connection, which otherwise goes unnoticed.
     this.keepAlive ??= setInterval(() => {
       for (const each of this.clients) {

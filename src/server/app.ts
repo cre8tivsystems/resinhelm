@@ -55,7 +55,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
     const status = error.statusCode ?? 500;
     if (status < 500) {
       const { message } = error;
-      return reply.code(400).send({ code: "invalid_request", message });
+      return reply.code(status).send({ code: "invalid_request", message });
     }
     request.log.error(error);
     return reply.code(500).send({

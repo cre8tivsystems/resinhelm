@@ -137,8 +137,10 @@ export const AddPrinter = Type.Object(
 );
 export type AddPrinter = Type.Static<typeof AddPrinter>;
 
+export const MAX_NAME_LENGTH = 100;
+
 export const RenamePrinter = Type.Object(
-  { name: Type.String({ description: "1 to 100 characters." }) },
+  { name: Type.String({ minLength: 1, maxLength: MAX_NAME_LENGTH }) },
   { title: "RenamePrinter" },
 );
 export type RenamePrinter = Type.Static<typeof RenamePrinter>;

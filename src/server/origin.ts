@@ -15,6 +15,7 @@ export function isOwnOrigin(
   origin: string | undefined,
 ): boolean {
   if (host === undefined || !URL.canParse(`http://${host}`)) return false;
-  if (!OWN_NAMES.includes(new URL(`http://${host}`).hostname)) return false;
-  return origin === undefined || origin === `http://${host}`;
+  const own = new URL(`http://${host}`);
+  if (!OWN_NAMES.includes(own.hostname)) return false;
+  return origin === undefined || origin === own.origin;
 }

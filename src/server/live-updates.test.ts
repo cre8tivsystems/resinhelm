@@ -10,7 +10,10 @@ class FakeResponse extends EventEmitter {
   full = false;
   ended = false;
   destroyed = false;
-  writeHead(): void {}
+  started = false;
+  writeHead(): void {
+    this.started = true;
+  }
   write(text: string): boolean {
     this.written.push(text);
     return !this.full;
@@ -46,6 +49,17 @@ test("the current state comes first, and changes are sent together", async () =>
   for (state of ["2", "3", "4"]) updates.changed();
   await sleep(100);
   expect(client.written).toEqual([event("1"), event("4")]);
+});
+
+test("a client gets no half answer when the state can't be read", () => {
+  updates = new LiveUpdates({
+    read: () => {
+      throw new Error("No state");
+    },
+  });
+  const response = new FakeResponse();
+  expect(() => updates.add(response as unknown as ServerResponse)).toThrow();
+  expect(response).toMatchObject({ started: false, written: [] });
 });
 
 test("a slow client gets the newest state once it has caught up", async () => {

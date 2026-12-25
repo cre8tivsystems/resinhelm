@@ -5,6 +5,7 @@ test.each([
   ["127.0.0.1:4780", undefined],
   ["127.0.0.1:4780", "http://127.0.0.1:4780"],
   ["localhost:4780", "http://localhost:4780"],
+  ["LOCALHOST:4780", "http://localhost:4780"],
 ])("host %s with origin %s is accepted", (host, origin) => {
   expect(isOwnOrigin(host, origin)).toBe(true);
 });

@@ -2,8 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import Type from "typebox";
 import Value from "typebox/value";
-
-export const MAX_NAME_LENGTH = 100;
+import { MAX_NAME_LENGTH } from "../../shared/api.ts";
 
 const SavedPrinter = Type.Object({
   /** Our own ID, so that the mainboard ID stays out of web addresses and logs. */

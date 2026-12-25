@@ -59,6 +59,16 @@
                 }
               }
             }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -100,6 +110,16 @@
           },
           "500": {
             "description": "Something went wrong in the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
             "content": {
               "application/json": {
                 "schema": {
@@ -194,6 +214,16 @@
                 }
               }
             }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -271,6 +301,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "Not possible at the moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       },
@@ -322,6 +372,26 @@
           },
           "500": {
             "description": "Something went wrong in the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Not possible at the moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
             "content": {
               "application/json": {
                 "schema": {
@@ -388,6 +458,16 @@
                 }
               }
             }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
           }
         }
       }
@@ -430,6 +510,16 @@
           },
           "500": {
             "description": "Something went wrong in the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
             "content": {
               "application/json": {
                 "schema": {
@@ -782,7 +872,8 @@
         "properties": {
           "name": {
             "type": "string",
-            "description": "1 to 100 characters."
+            "minLength": 1,
+            "maxLength": 100
           }
         }
       },

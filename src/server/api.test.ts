@@ -11,7 +11,7 @@ import { type Printer, PrinterList } from "../shared/api.ts";
 import { SimulatedPrinter } from "../simulator/simulated-printer.ts";
 import { buildApp } from "./app.ts";
 import { HOST } from "./config.ts";
-import { openApiText } from "./openapi.ts";
+import { buildOpenApi, openApiText } from "./openapi.ts";
 import { PrinterRegistry } from "./printers/printer-registry.ts";
 import { sdcp3Protocol } from "./printers/sdcp3.ts";
 
@@ -67,8 +67,8 @@ async function call(method: string, path: string, body?: unknown) {
         `/api/v1${path}`,
       ),
   );
-  const schemas = route?.schema?.response as Record<number, TSchema>;
-  const schema = schemas[response.status];
+  const schemas = route?.schema?.response as Record<string, TSchema>;
+  const schema = schemas[response.status] ?? schemas["4xx"];
   if (schema === undefined) {
     throw new Error(`${method} ${path}: ${response.status} is not described`);
   }
@@ -90,6 +90,40 @@ async function until(check: (printer: Printer) => boolean): Promise<Printer> {
 test("docs/openapi.json is up to date. If not, run: npm run openapi", async () => {
   const file = new URL("../../docs/openapi.json", import.meta.url);
   expect(readFileSync(file, "utf8")).toBe(await openApiText());
+});
+
+test("the OpenAPI file says what clients need", async () => {
+  // Written by hand, so that a fault in the generator shows.
+  expect(await buildOpenApi()).toMatchObject({
+    paths: {
+      "/api/v1/printers/{id}": {
+        patch: {
+          parameters: [{ name: "id", in: "path", required: true }],
+          requestBody: {
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/RenamePrinter" },
+              },
+            },
+          },
+        },
+        delete: { responses: { 204: { description: "Removed" } } },
+      },
+      "/api/v1/events": {
+        get: { responses: { 200: { content: { "text/event-stream": {} } } } },
+      },
+    },
+    components: {
+      schemas: {
+        RenamePrinter: {
+          required: ["name"],
+          properties: {
+            name: { type: "string", minLength: 1, maxLength: 100 },
+          },
+        },
+      },
+    },
+  });
 });
 
 test("health answers ok", async () => {
@@ -204,6 +238,20 @@ describe("refused requests", () => {
       status: 422,
       body: { code: "no_printer_found" },
     });
+  });
+
+  test("a body that is too large, or not JSON, keeps its own status", async () => {
+    const address = "x".repeat(1024 * 1024);
+    expect(await call("POST", "/printers", { address })).toMatchObject({
+      status: 413,
+      body: { code: "invalid_request" },
+    });
+    const response = await fetch(`${url}/api/v1/printers`, {
+      method: "POST",
+      headers: { "Content-Type": "text/csv" },
+      body: "a,b",
+    });
+    expect(response.status).toBe(415);
   });
 
   test("an unknown path", async () => {

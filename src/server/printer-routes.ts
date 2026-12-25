@@ -18,7 +18,12 @@ const PrinterId = Type.Object({ id: Type.String() });
 type PrinterId = Type.Static<typeof PrinterId>;
 
 /** Every route can get a malformed request, refuse the origin or fail. */
-export const COMMON_ERRORS = { 400: ApiError, 403: ApiError, 500: ApiError };
+export const COMMON_ERRORS = {
+  400: ApiError,
+  403: ApiError,
+  "4xx": ApiError,
+  500: ApiError,
+};
 
 declare module "fastify" {
   /** For the OpenAPI file. Fastify itself ignores these. */
@@ -80,6 +85,7 @@ export function addPrinterRoutes(
         response: {
           200: Printer,
           404: ApiError,
+          503: ApiError,
           ...COMMON_ERRORS,
         },
       },
@@ -94,7 +100,12 @@ export function addPrinterRoutes(
       schema: {
         summary: "Remove a printer",
         params: PrinterId,
-        response: { 204: Type.Null(), 404: ApiError, ...COMMON_ERRORS },
+        response: {
+          204: Type.Null(),
+          404: ApiError,
+          503: ApiError,
+          ...COMMON_ERRORS,
+        },
       },
     },
     async (request, reply) => {
@@ -148,8 +159,9 @@ export function addPrinterRoutes(
       },
     },
     (_request, reply) => {
-      reply.hijack();
       updates.add(reply.raw);
+      // Only now: until here, a failure still gets a normal answer.
+      reply.hijack();
     },
   );
 }

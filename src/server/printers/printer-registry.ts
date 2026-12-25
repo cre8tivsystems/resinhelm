@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { MAX_NAME_LENGTH } from "../../shared/api.ts";
 import { isPrivateAddress } from "./addresses.ts";
 import {
   emptySnapshot,
@@ -7,11 +8,7 @@ import {
   type PrinterProtocol,
   type PrinterSnapshot,
 } from "./driver.ts";
-import {
-  MAX_NAME_LENGTH,
-  PrinterStore,
-  type SavedPrinter,
-} from "./printer-store.ts";
+import { PrinterStore, type SavedPrinter } from "./printer-store.ts";
 
 export interface RegistryOptions {
   dataFolder: string;
@@ -158,6 +155,7 @@ export class PrinterRegistry {
   }
 
   rename(id: string, name: string): Printer {
+    this.requireRunning();
     const printer = this.find(id);
     const cleaned = name.trim();
     if (cleaned === "" || cleaned.length > MAX_NAME_LENGTH) {
@@ -170,6 +168,7 @@ export class PrinterRegistry {
   }
 
   remove(id: string): void {
+    this.requireRunning();
     this.find(id);
     this.save(this.saved.filter((printer) => printer.id !== id));
     this.disconnect(id);

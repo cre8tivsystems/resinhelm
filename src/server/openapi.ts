@@ -12,6 +12,7 @@ const RESPONSES: Record<string, string> = {
   400: "The request is not valid",
   403: "The request came from another website",
   404: "There is no such printer",
+  "4xx": "The request is not valid in another way",
   422: "No printer answered",
   500: "Something went wrong in the service",
   503: "Not possible at the moment",
@@ -65,7 +66,7 @@ function operation(route: RouteOptions, schemas: Json): Json {
       if (description === undefined) {
         throw new Error(`Describe status ${status} in openapi.ts`);
       }
-      return [status, { description, ...content(body, schemas) }];
+      return [status.toUpperCase(), { description, ...content(body, schemas) }];
     },
   );
   return {
