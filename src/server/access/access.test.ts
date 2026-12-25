@@ -247,6 +247,13 @@ describe("login", () => {
     expect(await access.logIn(PASSWORD, "10.0.0.8")).toBeTruthy();
   });
 
+  test("right passwords don't count, and don't clear the wrong ones", async () => {
+    for (let i = 0; i < 9; i++) expect((await logIn("wrong")).status).toBe(401);
+    for (let i = 0; i < 12; i++) expect((await logIn()).status).toBe(200);
+    expect((await logIn("wrong")).status).toBe(401);
+    expect((await logIn("wrong")).status).toBe(429);
+  });
+
   test("works again after a minute, and ends after 14 days", async () => {
     jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate"] });
     for (let i = 0; i < 10; i++) {

@@ -77,6 +77,7 @@ export class Access {
     if (!(await isPassword(this.password, password))) {
       throw new AccessError("wrong_password", "The password is wrong.");
     }
+    this.forgetAttempt(from);
     const secret = newSecret();
     const key = hash(secret);
     const id = randomUUID();
@@ -149,17 +150,26 @@ export class Access {
 
   /** Behind a proxy, everyone has the proxy's address and shares one count. */
   private countAttempt(from: string): void {
-    const count = this.attempts.get(from) ?? 0;
-    if (count >= MAX_ATTEMPTS) {
+    const count = this.attempts.get(from);
+    if (count !== undefined && count >= MAX_ATTEMPTS) {
       throw new AccessError(
         "too_many_attempts",
         "Too many attempts. Wait a minute, then try again.",
       );
     }
-    if (count === 0) {
+    if (count === undefined) {
       setTimeout(() => this.attempts.delete(from), ATTEMPTS_MS).unref();
     }
-    this.attempts.set(from, count + 1);
+    this.attempts.set(from, (count ?? 0) + 1);
+  }
+
+  /**
+   * A right password doesn't count. The wrong ones before it still do, because
+   * behind a proxy they can be someone else's.
+   */
+  private forgetAttempt(from: string): void {
+    const count = this.attempts.get(from);
+    if (count !== undefined) this.attempts.set(from, Math.max(0, count - 1));
   }
 }
 

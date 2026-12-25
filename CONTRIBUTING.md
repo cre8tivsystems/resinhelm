@@ -30,7 +30,7 @@ Without a password, only this computer can connect, and nobody needs to log in. 
 2. Set `RESINHELM_HOST` to the address to listen on, for example `0.0.0.0` for every network. The service refuses to start with such an address while no password is set.
 3. Start or restart the service.
 
-With a password, everything except the login itself and the health check needs a login, on this computer too. A login lasts 14 days, or until the service restarts. After 10 attempts within a minute, an address has to wait.
+With a password, everything except the login itself and the health check needs a login, on this computer too. A login lasts 14 days, or until the service restarts. After 10 wrong passwords within a minute, an address has to wait.
 
 If you forget the password, run the command again and restart. API tokens keep working after that, so revoke the ones you no longer want.
 
@@ -40,7 +40,7 @@ Other software uses an API token, which you create on the page after logging in.
 Authorization: Bearer resinhelm_...
 ```
 
-The service itself uses plain HTTP, so others on the same network could read the password and tokens. For HTTPS, put a reverse proxy in front of it. The proxy must pass on the original `Host` header, otherwise the service takes its own page for another website. Don't make the service reachable from the internet.
+The service itself uses plain HTTP, so others on the same network could read the password and tokens. For HTTPS, put a reverse proxy in front of it. The proxy must pass on the original `Host` header, otherwise the service takes its own page for another website. Requests without an `Origin` header, which most other software sends, skip that check. Only the login or token protects those, so the proxy must not add either by itself. Don't make the service reachable from the internet.
 
 ## API
 
