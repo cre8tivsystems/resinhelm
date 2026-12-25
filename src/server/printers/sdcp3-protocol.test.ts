@@ -190,6 +190,20 @@ describe("values", () => {
     });
   });
 
+  test("an idle printer has no job, even if it reports its last one", () => {
+    const update = readStatus(
+      { CurrentStatus: [0] },
+      { Status: 0, CurrentLayer: 969, TotalLayer: 969 },
+    );
+    expect(update).toMatchObject({
+      state: "idle",
+      fileName: null,
+      layer: null,
+      totalLayers: null,
+      progress: null,
+    });
+  });
+
   test("attributes are read", () => {
     const message = parseMessage(JSON.stringify(sample("attributes")));
     expect(message).toMatchObject({

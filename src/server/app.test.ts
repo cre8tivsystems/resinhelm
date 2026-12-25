@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
@@ -6,27 +6,8 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
-import { afterEach, describe, expect, test } from "@jest/globals";
-import type { FastifyInstance } from "fastify";
-import { buildApp } from "./app.ts";
-import { DEFAULT_PORT, HOST, readPort } from "./config.ts";
-
-describe("health", () => {
-  let app: FastifyInstance | undefined;
-
-  afterEach(async () => {
-    await app?.close();
-  });
-
-  test("GET /api/v1/health answers ok", async () => {
-    app = buildApp();
-    // Not app.inject: Jest can't load it on Node 22.
-    const url = await app.listen({ host: HOST, port: 0 });
-    const response = await fetch(`${url}/api/v1/health`);
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "ok" });
-  });
-});
+import { describe, expect, test } from "@jest/globals";
+import { DEFAULT_PORT, readPort } from "./config.ts";
 
 describe("port setting", () => {
   test("uses the default when it is not set", () => {
@@ -56,23 +37,29 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-test("the started service answers on this computer only", async () => {
+/** Runs a check against the real service, with a data folder of its own. */
+async function withService(
+  settings: Record<string, string>,
+  check: (port: number) => Promise<void>,
+): Promise<void> {
   const port = await freePort();
   const dataFolder = mkdtempSync(join(tmpdir(), "resinhelm-"));
   const main = fileURLToPath(new URL("./main.ts", import.meta.url));
-  const service = spawn(process.execPath, [main], {
+  const service: ChildProcess = spawn(process.execPath, [main], {
     env: {
       ...process.env,
       RESINHELM_PORT: String(port),
       // An empty folder: a developer's own printers must not be contacted.
       RESINHELM_DATA: dataFolder,
+      RESINHELM_SIMULATOR: "",
+      ...settings,
     },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const exited = once(service, "exit");
-
   try {
     let listening = false;
+    if (service.stdout === null) throw new Error("No output");
     for await (const line of createInterface({ input: service.stdout })) {
       if (line.includes("Server listening at")) {
         listening = true;
@@ -80,9 +67,30 @@ test("the started service answers on this computer only", async () => {
       }
     }
     expect(listening).toBe(true);
+    await check(port);
+  } finally {
+    service.kill();
+    await exited;
+    rmSync(dataFolder, { recursive: true });
+  }
+}
 
+async function addPrinter(port: number, address: string): Promise<unknown> {
+  const response = await fetch(`http://127.0.0.1:${port}/api/v1/printers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ address }),
+  });
+  return response.json();
+}
+
+test("the started service answers on this computer only", async () => {
+  await withService({}, async (port) => {
     const response = await fetch(`http://127.0.0.1:${port}/api/v1/health`);
     expect(await response.json()).toEqual({ status: "ok" });
+    expect(await addPrinter(port, "127.0.0.1")).toMatchObject({
+      code: "address_not_allowed",
+    });
 
     const networkAddresses = Object.values(networkInterfaces())
       .flatMap((addresses) => addresses ?? [])
@@ -96,9 +104,13 @@ test("the started service answers on this computer only", async () => {
         ).rejects.toThrow(),
       ),
     );
-  } finally {
-    service.kill();
-    await exited;
-    rmSync(dataFolder, { recursive: true });
-  }
+  });
+}, 30_000);
+
+test("with RESINHELM_SIMULATOR=1 it refuses the network's printers", async () => {
+  await withService({ RESINHELM_SIMULATOR: "1" }, async (port) => {
+    expect(await addPrinter(port, "10.0.0.1")).toMatchObject({
+      code: "address_not_allowed",
+    });
+  });
 }, 30_000);

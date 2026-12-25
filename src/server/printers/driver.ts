@@ -1,29 +1,6 @@
-/** What a printer is doing, in ResinHelm's own words. Listed in docs/PRD.md. */
-export type PrinterState =
-  | "offline"
-  | "not_ready"
-  | "idle"
-  | "preparing"
-  | "preheating"
-  | "printing"
-  | "pausing"
-  | "paused"
-  | "stopping"
-  | "stopped"
-  | "complete"
-  | "transferring"
-  | "checking_file"
-  | "error"
-  | "unknown";
+import type { PrinterError, PrinterState } from "../../shared/api.ts";
 
-/** Why a print could not go on. `unknown` means a code we don't recognise. */
-export type PrinterError =
-  | "file_check_failed"
-  | "file_read_failed"
-  | "resolution_mismatch"
-  | "format_mismatch"
-  | "model_mismatch"
-  | "unknown";
+export type { PrinterError, PrinterState };
 
 /** Everything known about a printer. A null value was not reported. */
 export interface PrinterSnapshot {

@@ -326,6 +326,15 @@ test("an offline printer is searched for, but not after a stop", async () => {
   expect(searches).toBe(before);
 });
 
+test("a stopped registry changes nothing", async () => {
+  await printerAt(A, "board-a");
+  const { printer } = await registry.add(A);
+  registry.stop();
+  expect(() => registry.rename(printer.id, "Left")).toThrow("stopping");
+  expect(() => registry.remove(printer.id)).toThrow("stopping");
+  expect(registry.list()).toMatchObject([{ name: "board-a" }]);
+});
+
 test("a printer found while the service stops is not added", async () => {
   await printerAt(A, "board-a");
   const adding = registry.add(A);
