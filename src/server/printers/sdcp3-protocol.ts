@@ -132,11 +132,15 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
     heating: isHeating(status.HeatStatus, temperatures),
     failed: error !== null,
   });
-  // An idle printer still reports its last job.
-  const job =
-    state === "idle"
-      ? { fileName: null, layer: null, totalLayers: null }
-      : { fileName: nonEmpty(print.Filename), layer, totalLayers };
+  // Without a print, the printer still reports its last job.
+  const showsLastJob =
+    state === "idle" ||
+    (!machine.includes(MACHINE.printing) &&
+      (machine.includes(MACHINE.transferring) ||
+        machine.includes(MACHINE.exposureTest)));
+  const job = showsLastJob
+    ? { fileName: null, layer: null, totalLayers: null }
+    : { fileName: nonEmpty(print.Filename), layer, totalLayers };
 
   return {
     state,
@@ -179,8 +183,8 @@ function readState(input: StateInput): PrinterState {
   // During these the print status says nothing, so it isn't checked.
   if (machine.includes(MACHINE.selfCheck)) return "not_ready";
   if (machine.includes(MACHINE.transferring)) return "transferring";
-  // The PRD has no state for an exposure test.
-  if (machine.includes(MACHINE.exposureTest)) return "unknown";
+  // The 16K also reports this while it cleans the tank.
+  if (machine.includes(MACHINE.exposureTest)) return "cleaning_or_testing";
   if (!PRINT_CODES.includes(print)) return "unknown";
 
   const active = machine.includes(MACHINE.printing);

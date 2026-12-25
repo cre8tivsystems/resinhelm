@@ -90,7 +90,7 @@ The API is described in an OpenAPI file in the repo: [`openapi.json`](openapi.js
 
 ### Draft printer states
 
-`offline`, `not_ready`, `idle`, `preparing`, `preheating`, `printing`, `pausing`, `paused`, `stopping`, `stopped`, `complete`, `transferring`, `checking_file`, `error`, `unknown`
+`offline`, `not_ready`, `idle`, `preparing`, `preheating`, `printing`, `pausing`, `paused`, `stopping`, `stopped`, `complete`, `transferring`, `checking_file`, `cleaning_or_testing`, `error`, `unknown`
 
 ## Security
 
@@ -126,7 +126,8 @@ Most of these came from other projects' published notes and code, mainly from on
 | A normal finish reports "stopping" before "complete" | Yes, for about 21 seconds | Don't report a finished print as stopped |
 | The printer reports a self-check after it starts | Yes, for about 20 seconds | Show it as not ready, not as an error |
 | Preheating has no documented code. The 16K sends `HeatStatus`, `TempOfTank` and `TempTargetTank`, which the SDCP specification doesn't describe | Fields seen, but only with a warm vat: `HeatStatus` was always 0 and the tank was above its target | Before the first exposure, show preheating when `HeatStatus` is not 0 or the tank is below its target. Confirm this on a cold vat |
-| An idle printer still reports its last job, for example layer 969 of 969 | Yes | Show no job while the printer is idle |
+| An idle printer still reports its last job, for example layer 969 of 969. So does one that is receiving a file, cleaning its tank or testing its exposure | Yes, except during an exposure test | Show no job in these states |
+| Tank cleaning is reported with the code for an exposure test (`CurrentStatus` 3) | Yes | Show one state for both: "Tank cleaning or exposure test" |
 | One discovery request may get no reply | Yes | Repeat it, and send it from every network adapter |
 | A file can be listed before it is ready to print | Not tested | Wait for the printer to leave its transfer state |
 | Deleting a missing file still reports success | Not tested | Re-read the file list to confirm |

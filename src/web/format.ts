@@ -14,6 +14,7 @@ export const STATE_NAMES: Record<PrinterState, string> = {
   complete: "Complete",
   transferring: "Receiving a file",
   checking_file: "Checking the file",
+  cleaning_or_testing: "Tank cleaning or exposure test",
   error: "Error",
   unknown: "Unknown state",
 };

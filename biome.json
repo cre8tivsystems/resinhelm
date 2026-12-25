@@ -6,6 +6,7 @@
       "!!spikes",
       "!!dist",
       "!!coverage",
+      "!!data",
       "!**/*.md",
       "!package-lock.json",
       "!docs/openapi.json"
