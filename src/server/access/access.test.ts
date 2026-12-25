@@ -23,6 +23,9 @@ import { PrinterRegistry } from "../printers/printer-registry.ts";
 import { Access, SESSION_MS } from "./access.ts";
 import { isPassword, loadPassword, savePassword } from "./password.ts";
 
+// Checking a password is slow on purpose, and more so on a busy computer.
+jest.setTimeout(30_000);
+
 const PASSWORD = "correct horse battery";
 const OPEN = ["GET /api/v1/health", "POST /api/v1/session"];
 
@@ -248,7 +251,10 @@ describe("login", () => {
   });
 
   test("right passwords don't count, and don't clear the wrong ones", async () => {
-    for (let i = 0; i < 9; i++) expect((await logIn("wrong")).status).toBe(401);
+    const guesses = await Promise.all(
+      Array.from({ length: 9 }, () => logIn("wrong")),
+    );
+    expect(guesses.map(({ status }) => status)).toEqual(Array(9).fill(401));
     for (let i = 0; i < 12; i++) expect((await logIn()).status).toBe(200);
     expect((await logIn("wrong")).status).toBe(401);
     expect((await logIn("wrong")).status).toBe(429);
@@ -256,9 +262,11 @@ describe("login", () => {
 
   test("works again after a minute, and ends after 14 days", async () => {
     jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate"] });
-    for (let i = 0; i < 10; i++) {
-      await expect(access.logIn("wrong", "a")).rejects.toThrow("wrong");
-    }
+    await Promise.all(
+      Array.from({ length: 10 }, () =>
+        expect(access.logIn("wrong", "a")).rejects.toThrow("wrong"),
+      ),
+    );
     await expect(access.logIn(PASSWORD, "a")).rejects.toThrow("Too many");
     jest.advanceTimersByTime(60_000);
     const secret = await access.logIn(PASSWORD, "a");
