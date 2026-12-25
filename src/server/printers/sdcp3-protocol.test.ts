@@ -116,6 +116,53 @@ describe("states", () => {
   });
 });
 
+describe("states when the printer reports more than one thing", () => {
+  test("a finished print is complete, even with an old error number", () => {
+    const update = readStatus(
+      { CurrentStatus: [0] },
+      { Status: 9, ErrorNumber: 2 },
+    );
+    expect(update).toMatchObject({
+      state: "complete",
+      error: "file_read_failed",
+    });
+  });
+
+  test("a stopped print with an error is an error", () => {
+    const update = readStatus(
+      { CurrentStatus: [0] },
+      { Status: 8, ErrorNumber: 2 },
+    );
+    expect(update.state).toBe("error");
+  });
+
+  test("a later layer is printing, even without a total", () => {
+    const update = readStatus(
+      { HeatStatus: 1 },
+      { Status: 2, CurrentLayer: 12, TotalLayer: 0 },
+    );
+    expect(update).toMatchObject({ state: "printing", layer: null });
+  });
+
+  test("a job without a layer is not preheating", () => {
+    const update = readStatus(
+      { HeatStatus: 1 },
+      { Status: 1, CurrentLayer: null },
+    );
+    expect(update.state).toBe("preparing");
+  });
+
+  test.each<[number, PrinterState]>([
+    [4, "not_ready"],
+    [2, "transferring"],
+  ])(
+    "machine status %d decides alone, and an unknown print status is kept",
+    (code, state) => {
+      const update = readStatus({ CurrentStatus: [code] }, { Status: 77 });
+      expect(update).toMatchObject({ state, diagnostics: { printStatus: 77 } });
+    },
+  );
+});
 describe("values", () => {
   test("a running print has its job, progress, time and temperatures", () => {
     const update = readStatus({}, { CurrentLayer: 323, CurrentTicks: 111_918 });

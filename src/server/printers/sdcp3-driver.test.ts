@@ -128,6 +128,27 @@ test("a silent connection is replaced", async () => {
   await until((s) => s.state === "offline");
   await until((s) => s.state === "idle");
   expect(printer.connections).toBe(2);
+  await until(() => printer.openConnections === 1);
+});
+
+test("a connection that only sends attributes is replaced", async () => {
+  printer.answering = false;
+  driver.start();
+  const attributes = '{"Topic":"sdcp/attributes/x","Attributes":{"Name":"x"}}';
+  await until((s) => {
+    printer.sendToAll(attributes);
+    return s.name === "x" && printer.connections >= 2;
+  });
+  expect(states).toEqual(["offline"]);
+});
+
+test("an oversized message ends the connection, and the driver recovers", async () => {
+  driver.start();
+  await until((s) => s.state === "idle");
+  printer.sendToAll("x".repeat(1024 * 1024 + 1));
+  await until(() => printer.connections === 2);
+  await until((s) => s.state === "idle");
+  expect(states).toEqual(["offline", "idle", "offline", "idle"]);
 });
 
 /** Completes the WebSocket handshake, then ignores everything it receives. */
@@ -197,6 +218,25 @@ test("a stopped driver does not come back", async () => {
   expect(printer.connections).toBe(1);
 });
 
+test("a driver stopped while connecting does not come back", async () => {
+  driver.start();
+  driver.stop();
+  await sleep(200);
+  expect(printer.openConnections).toBe(0);
+  expect(states).toEqual(["offline"]);
+});
+
+test("a driver stopped by a listener when it goes offline does not come back", async () => {
+  driver.start();
+  await until((s) => s.state === "idle");
+  driver.onUpdate(({ state }) => {
+    if (state === "offline") driver.stop();
+  });
+  printer.goSilent();
+  await until((s) => s.state === "offline");
+  await sleep(300);
+  expect(printer.connections).toBe(1);
+});
 describe("waiting between attempts", () => {
   test("doubles up to a limit", () => {
     const timing = { retryMinMs: 1_000, retryMaxMs: 30_000 };
@@ -217,5 +257,26 @@ describe("waiting between attempts", () => {
     // At a fixed 20 ms there would be about thirty.
     expect(printer.connections).toBeGreaterThan(2);
     expect(printer.connections).toBeLessThan(9);
+  });
+
+  test("starts again from the shortest wait after a valid status", async () => {
+    driver = connect({
+      ...FAST,
+      statusEveryMs: 20,
+      silenceLimitMs: 100,
+      retryMaxMs: 10_000,
+    });
+    printer.answering = false;
+    driver.start();
+    // Without a reset, the next wait would be at least 640 ms.
+    await until(() => printer.connections >= 5);
+    printer.answering = true;
+    await until((s) => s.state === "idle");
+
+    printer.goSilent();
+    await until((s) => s.state === "offline");
+    const lostAt = Date.now();
+    await until((s) => s.state === "idle");
+    expect(Date.now() - lostAt).toBeLessThan(400);
   });
 });

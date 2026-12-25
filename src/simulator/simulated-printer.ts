@@ -72,6 +72,10 @@ export class SimulatedPrinter {
     this.name = options.name ?? "Simulated printer";
   }
 
+  /** How many connections are open now. */
+  get openConnections(): number {
+    return this.server?.clients.size ?? 0;
+  }
   /** Switches the printer on. The port stays the same after a power cycle. */
   async start(): Promise<void> {
     const server = new WebSocketServer({

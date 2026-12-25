@@ -129,7 +129,8 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
     state: readState({
       machine,
       print: print.Status,
-      layer,
+      // Not the layer shown: that one is empty when the total is missing.
+      layer: count(print.CurrentLayer),
       heating: isHeating(status.HeatStatus, temperatures),
       failed: error !== null,
     }),
@@ -171,6 +172,7 @@ function readState(input: StateInput): PrinterState {
   ) {
     return "unknown";
   }
+  // During these the print status says nothing, so it isn't checked.
   if (machine.includes(MACHINE.selfCheck)) return "not_ready";
   if (machine.includes(MACHINE.transferring)) return "transferring";
   // The PRD has no state for an exposure test.
@@ -178,13 +180,15 @@ function readState(input: StateInput): PrinterState {
   if (!PRINT_CODES.includes(print)) return "unknown";
 
   const active = machine.includes(MACHINE.printing);
+  // An old error number must not hide a finish.
+  if (print === PRINT.complete) return "complete";
   if (failed && !active) return "error";
 
   // These mean the same whether or not the printer still calls itself active.
-  // A normal finish is "stopping" for a while, then "complete".
+  // A normal finish is "stopping" for a while, then "complete". In the recorded
+  // finish the printer never sent "stopped" in between.
   if (print === PRINT.stopping) return "stopping";
   if (print === PRINT.stopped) return "stopped";
-  if (print === PRINT.complete) return "complete";
   if (print === PRINT.checkingFile) return "checking_file";
   if (!active) return "idle";
 
@@ -193,7 +197,7 @@ function readState(input: StateInput): PrinterState {
   if (print === PRINT.exposing || print === PRINT.lifting) return "printing";
   // Idle, homing or lowering. Between later layers this is normal printing.
   if (layer !== null && layer > 0) return "printing";
-  return heating ? "preheating" : "preparing";
+  return heating && layer === 0 ? "preheating" : "preparing";
 }
 
 /** Not confirmed on a cold printer yet. See "Known printer behaviour" in the PRD. */

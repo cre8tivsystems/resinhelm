@@ -151,12 +151,14 @@ export class Sdcp3Driver implements PrinterDriver {
 
   private lost(socket: WebSocket): void {
     if (this.socket !== socket) return;
-    this.disconnect();
+    // Before disconnect(), which tells listeners: one may call stop(), and that
+    // has to cancel this.
     this.retry = setTimeout(
       () => this.connect(),
       retryDelay(this.failures, this.timing),
     );
     this.failures++;
+    this.disconnect();
   }
 
   private disconnect(): void {
