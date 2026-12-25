@@ -132,12 +132,15 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
     heating: isHeating(status.HeatStatus, temperatures),
     failed: error !== null,
   });
-  // Without a print, the printer still reports its last job.
+  // Without a print, the printer still reports its last job. A new print starts
+  // with one such message too: its print status is still idle.
+  const active = machine.includes(MACHINE.printing);
   const showsLastJob =
     state === "idle" ||
-    (!machine.includes(MACHINE.printing) &&
-      (machine.includes(MACHINE.transferring) ||
-        machine.includes(MACHINE.exposureTest)));
+    (active
+      ? print.Status === PRINT.idle && layer !== 0
+      : machine.includes(MACHINE.transferring) ||
+        machine.includes(MACHINE.exposureTest));
   const job = showsLastJob
     ? { fileName: null, layer: null, totalLayers: null }
     : { fileName: nonEmpty(print.Filename), layer, totalLayers };
@@ -149,9 +152,10 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
       job.layer === null || job.totalLayers === null
         ? null
         : Math.min(1, job.layer / job.totalLayers),
-    estimatedRemainingMs: machine.includes(MACHINE.printing)
-      ? remaining(count(print.CurrentTicks), count(print.TotalTicks))
-      : null,
+    estimatedRemainingMs:
+      active && !showsLastJob
+        ? remaining(count(print.CurrentTicks), count(print.TotalTicks))
+        : null,
     temperatures,
     error,
     releaseFilmUsed: count(status.ReleaseFilm),
@@ -203,7 +207,9 @@ function readState(input: StateInput): PrinterState {
   if (print === PRINT.pausing) return "pausing";
   if (print === PRINT.paused) return "paused";
   if (print === PRINT.exposing || print === PRINT.lifting) return "printing";
-  // Idle, homing or lowering. Between later layers this is normal printing.
+  // The layer may still be that of the last job.
+  if (print === PRINT.idle && layer !== 0) return "preparing";
+  // Homing or lowering. Between later layers this is normal printing.
   if (layer !== null && layer > 0) return "printing";
   return heating && layer === 0 ? "preheating" : "preparing";
 }

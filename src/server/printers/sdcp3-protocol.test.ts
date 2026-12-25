@@ -209,6 +209,27 @@ describe("values", () => {
     });
   });
 
+  test("a print that is starting doesn't show the finished one", () => {
+    const update = readStatus(
+      { CurrentStatus: [1] },
+      {
+        Status: 0,
+        CurrentLayer: 337,
+        TotalLayer: 337,
+        TotalTicks: 5,
+        CurrentTicks: 5,
+      },
+    );
+    expect(update).toMatchObject({
+      state: "preparing",
+      fileName: null,
+      layer: null,
+      totalLayers: null,
+      progress: null,
+      estimatedRemainingMs: null,
+    });
+  });
+
   test("an idle printer has no job, even if it reports its last one", () => {
     const update = readStatus(
       { CurrentStatus: [0] },
