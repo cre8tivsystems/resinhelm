@@ -1,6 +1,6 @@
 import { SimulatedPrinter } from "./simulated-printer.ts";
 
-const printer = new SimulatedPrinter({ port: 3030 });
+const printer = new SimulatedPrinter({ port: 3030, discoveryPort: 3000 });
 
 const SCENES: Record<string, () => Promise<void> | void> = {
   print: () => printer.playPrint(),

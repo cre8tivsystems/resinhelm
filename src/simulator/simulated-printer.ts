@@ -1,3 +1,4 @@
+import { createSocket, type Socket } from "node:dgram";
 import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
@@ -12,6 +13,8 @@ const SELF_CHECK = 4;
 export interface SimulatorOptions {
   /** 0 picks a free port. */
   port?: number;
+  /** For discovery requests. 0 picks a free port. */
+  discoveryPort?: number;
   mainboardId?: string;
   name?: string;
 }
@@ -56,18 +59,25 @@ export class SimulatedPrinter {
   /** How many connections were accepted since it was created. */
   connections = 0;
   port: number;
+  discoveryPort: number;
+  /** The sender of every discovery request, in order. */
+  readonly discoveryRequests: string[] = [];
+  /** How many discovery requests get no reply at first. */
+  ignoreDiscovery = 0;
   /** Set to false to accept connections without ever answering. */
   answering = true;
-  private readonly mainboardId: string;
-  private readonly name: string;
+  readonly mainboardId: string;
+  readonly name: string;
   private readonly statusSample = readSample("status-0-0");
   private readonly attributesSample = readSample("attributes");
   private status: SimulatedStatus = AT_REST;
   private server: WebSocketServer | undefined;
+  private discovery: Socket | undefined;
   private readonly muted = new WeakSet<WebSocket>();
 
   constructor(options: SimulatorOptions = {}) {
     this.port = options.port ?? 0;
+    this.discoveryPort = options.discoveryPort ?? 0;
     this.mainboardId = options.mainboardId ?? "0000000000000000";
     this.name = options.name ?? "Simulated printer";
   }
@@ -76,7 +86,7 @@ export class SimulatedPrinter {
   get openConnections(): number {
     return this.server?.clients.size ?? 0;
   }
-  /** Switches the printer on. The port stays the same after a power cycle. */
+  /** Switches the printer on. The ports stay the same after a power cycle. */
   async start(): Promise<void> {
     const server = new WebSocketServer({
       host: "127.0.0.1",
@@ -90,6 +100,7 @@ export class SimulatedPrinter {
       this.connections++;
       client.on("message", (data) => this.answer(client, String(data)));
     });
+    await this.startDiscovery();
   }
 
   /** Switches the printer off, dropping every connection. */
@@ -97,6 +108,8 @@ export class SimulatedPrinter {
     const server = this.server;
     if (server === undefined) return;
     this.server = undefined;
+    this.discovery?.close();
+    this.discovery = undefined;
     const closed = once(server, "close");
     server.close();
     for (const client of server.clients) client.terminate();
@@ -163,6 +176,36 @@ export class SimulatedPrinter {
     await this.start();
     await sleep(selfCheckMs);
     this.set({ machine: IDLE });
+  }
+
+  private async startDiscovery(): Promise<void> {
+    const socket = createSocket("udp4");
+    socket.on("message", (data, { address, port }) => {
+      if (String(data) !== "M99999") return;
+      this.discoveryRequests.push(`${address}:${port}`);
+      if (this.discoveryRequests.length <= this.ignoreDiscovery) return;
+      socket.send(JSON.stringify(this.discoveryMessage()), port, address);
+    });
+    socket.bind(this.discoveryPort, "127.0.0.1");
+    await once(socket, "listening");
+    this.discovery = socket;
+    this.discoveryPort = socket.address().port;
+  }
+
+  private discoveryMessage() {
+    const { MachineName, FirmwareVersion, ProtocolVersion } =
+      this.attributesSample.Attributes;
+    return {
+      Id: "",
+      Data: {
+        Name: this.name,
+        MachineName,
+        FirmwareVersion,
+        ProtocolVersion,
+        MainboardIP: "127.0.0.1",
+        MainboardID: this.mainboardId,
+      },
+    };
   }
 
   private answer(client: WebSocket, text: string): void {

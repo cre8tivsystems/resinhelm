@@ -20,6 +20,12 @@ While you work on the page, run `npm run dev` in one terminal and `npm run dev:w
 
 `npm run simulator` starts a simulated SDCP 3 printer on your own computer, on the usual printer port. It plays a full print every 30 seconds. Add `-- finish`, `-- power-cycle` or `-- silent` to play something else.
 
+To use the service with it, set `RESINHELM_SIMULATOR=1` before `npm start`. The service then contacts only this computer, never a real printer, and keeps a separate list of printers.
+
+## Data folder
+
+Saved printers go in `data`, which git ignores. Set `RESINHELM_DATA` to use another folder. The files contain printer IDs and addresses, so don't share them.
+
 ## Layout
 
 - `src/server`: the service. Everything specific to SDCP 3 stays in `src/server/printers/sdcp3-*`, behind the interface in `driver.ts`

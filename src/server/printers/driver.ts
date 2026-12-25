@@ -64,6 +64,25 @@ export interface PrinterDriver {
   onUpdate(listener: (snapshot: PrinterSnapshot) => void): () => void;
 }
 
+/** A printer that answered on the network. */
+export interface FoundPrinter {
+  address: string;
+  /** Stays the same when the address changes. */
+  mainboardId: string;
+  name: string | null;
+  model: string | null;
+}
+
+/** A kind of printer: how to find one, and how to talk to it. */
+export interface PrinterProtocol {
+  /** Asks the whole network. Ends early when the signal aborts. */
+  search(signal: AbortSignal): Promise<FoundPrinter[]>;
+  /** Asks one address. Null when no printer answers there. */
+  identify(address: string): Promise<FoundPrinter | null>;
+  /** The driver must stay offline if another printer has taken the address. */
+  createDriver(address: string, mainboardId: string): PrinterDriver;
+}
+
 /** The snapshot of a printer that has not answered yet. */
 export function emptySnapshot(): PrinterSnapshot {
   return {
