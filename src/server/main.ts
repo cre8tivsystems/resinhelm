@@ -1,7 +1,10 @@
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
 import { buildApp } from "./app.ts";
-import { HOST, readPort } from "./config.ts";
+import { HOST, readDataFolder, readPort } from "./config.ts";
+import { PrinterRegistry } from "./printers/printer-registry.ts";
+import { sdcp3Protocol } from "./printers/sdcp3.ts";
 
 const app = buildApp({ logger: true });
 
@@ -9,6 +12,20 @@ const app = buildApp({ logger: true });
 app.register(fastifyStatic, {
   root: fileURLToPath(new URL("../../dist/web", import.meta.url)),
 });
+
+const dataFolder = readDataFolder(process.env.RESINHELM_DATA);
+// For development: contacts only a simulated printer on this computer, and
+// keeps its own list, so that no real printer is reached by accident.
+const simulatorOnly = process.env.RESINHELM_SIMULATOR === "1";
+const registry = simulatorOnly
+  ? new PrinterRegistry({
+      dataFolder: join(dataFolder, "simulator"),
+      protocol: sdcp3Protocol({ routes: [{ from: HOST, to: HOST }] }),
+      isAllowed: (address) => address === HOST,
+    })
+  : new PrinterRegistry({ dataFolder, protocol: sdcp3Protocol() });
+app.addHook("onClose", async () => registry.stop());
+registry.start();
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => void app.close());

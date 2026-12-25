@@ -14,7 +14,10 @@ import {
 export interface Sdcp3Options {
   host: string;
   port?: number;
-  /** Learned from the printer's first message when left out. */
+  /**
+   * Learned from the printer's first message when left out. When given, a
+   * printer with another ID counts as no answer.
+   */
   mainboardId?: string;
   timing?: Partial<Timing>;
 }
@@ -124,6 +127,15 @@ export class Sdcp3Driver implements PrinterDriver {
   private receive(socket: WebSocket, text: string): void {
     const message = parseMessage(text);
     if (message.kind === "other") return;
+    if (
+      message.mainboardId !== null &&
+      this.current.mainboardId !== null &&
+      message.mainboardId !== this.current.mainboardId
+    ) {
+      // Another printer has this address now.
+      this.lost(socket);
+      return;
+    }
 
     const mainboardId = this.current.mainboardId ?? message.mainboardId;
     const learnedId = this.current.mainboardId === null && mainboardId !== null;

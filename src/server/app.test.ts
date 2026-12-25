@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
-import { networkInterfaces } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "@jest/globals";
@@ -56,9 +58,15 @@ async function freePort(): Promise<number> {
 
 test("the started service answers on this computer only", async () => {
   const port = await freePort();
+  const dataFolder = mkdtempSync(join(tmpdir(), "resinhelm-"));
   const main = fileURLToPath(new URL("./main.ts", import.meta.url));
   const service = spawn(process.execPath, [main], {
-    env: { ...process.env, RESINHELM_PORT: String(port) },
+    env: {
+      ...process.env,
+      RESINHELM_PORT: String(port),
+      // An empty folder: a developer's own printers must not be contacted.
+      RESINHELM_DATA: dataFolder,
+    },
     stdio: ["ignore", "pipe", "inherit"],
   });
   const exited = once(service, "exit");
@@ -91,5 +99,6 @@ test("the started service answers on this computer only", async () => {
   } finally {
     service.kill();
     await exited;
+    rmSync(dataFolder, { recursive: true });
   }
 }, 30_000);

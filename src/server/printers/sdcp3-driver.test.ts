@@ -209,6 +209,23 @@ test("malformed messages change nothing", async () => {
   expect(printer.connections).toBe(1);
 });
 
+test("another printer at the same address counts as no answer", async () => {
+  driver = new Sdcp3Driver({
+    host: "127.0.0.1",
+    port: printer.port,
+    mainboardId: "expected-board",
+    timing: FAST,
+  });
+  driver.start();
+  await until(() => printer.connections >= 3);
+  expect(driver.snapshot).toMatchObject({
+    state: "offline",
+    mainboardId: "expected-board",
+    name: null,
+    lastUpdated: null,
+  });
+});
+
 test("a stopped driver does not come back", async () => {
   driver.start();
   await until((s) => s.state === "idle");
