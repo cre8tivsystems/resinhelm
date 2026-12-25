@@ -47,6 +47,16 @@ export function buildApp(options: AppOptions): FastifyInstance {
     return reply.code(403).send(error);
   });
 
+  // Our page needs nothing from elsewhere, and no other website may show it in
+  // a frame, where it could trick someone into clicking a button.
+  app.addHook("onSend", async (_request, reply) => {
+    reply.headers({
+      "Content-Security-Policy":
+        "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+      "X-Content-Type-Options": "nosniff",
+    });
+  });
+
   app.setErrorHandler((error: FastifyError, request, reply) => {
     if (error instanceof RegistryError) {
       const { code, message } = error;
