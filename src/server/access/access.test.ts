@@ -5,6 +5,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+import { type IncomingHttpHeaders, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -15,7 +16,7 @@ import {
   jest,
   test,
 } from "@jest/globals";
-import type { FastifyInstance, InjectOptions, RouteOptions } from "fastify";
+import type { FastifyInstance, RouteOptions } from "fastify";
 import { SimulatedNetwork } from "../../simulator/simulated-network.ts";
 import { buildApp } from "../app.ts";
 import { PrinterRegistry } from "../printers/printer-registry.ts";
@@ -30,6 +31,7 @@ let access: Access;
 let registry: PrinterRegistry;
 let app: FastifyInstance;
 let routes: RouteOptions[];
+let url: string;
 
 /** Starts the service again, with the same data folder. */
 async function start(): Promise<void> {
@@ -37,7 +39,7 @@ async function start(): Promise<void> {
   access = new Access(folder);
   routes = [];
   app = buildApp({ registry, access, onRoute: (route) => routes.push(route) });
-  await app.ready();
+  url = await app.listen({ host: "127.0.0.1", port: 0 });
 }
 
 beforeEach(async () => {
@@ -60,24 +62,62 @@ afterEach(async () => {
 
 type Headers = Record<string, string>;
 
-async function call(
-  method: string,
-  path: string,
-  options: { headers?: Headers; body?: object; from?: string } = {},
-) {
-  const response = await app.inject({
-    method: method as InjectOptions["method"],
-    url: `/api/v1${path}`,
-    headers: { host: "printers.example", ...options.headers },
-    payload: options.body,
-    remoteAddress: options.from,
-  });
-  const body = response.body === "" ? null : response.json();
-  return { status: response.statusCode, body, headers: response.headers };
+interface Answer {
+  status: number | undefined;
+  // biome-ignore lint/suspicious/noExplicitAny: each test knows its own answer.
+  body: any;
+  headers: IncomingHttpHeaders;
 }
 
-const logIn = (password = PASSWORD, from?: string, headers?: Headers) =>
-  call("POST", "/session", { body: { password }, from, headers });
+/** Like fetch, but can send any host, and leaves the path as it is. */
+function send(
+  method: string,
+  path: string,
+  headers: Headers = {},
+  body?: object,
+): Promise<Answer> {
+  const text = body === undefined ? undefined : JSON.stringify(body);
+  const { hostname, port } = new URL(url);
+  return new Promise((resolve, reject) => {
+    const type: Headers =
+      text === undefined ? {} : { "content-type": "application/json" };
+    request(
+      {
+        hostname,
+        port,
+        method,
+        path,
+        headers: { host: "printers.example", ...type, ...headers },
+      },
+      (response) => {
+        let answer = "";
+        response.setEncoding("utf8");
+        response.on("data", (chunk) => {
+          answer += chunk;
+        });
+        response.on("error", reject);
+        response.on("end", () =>
+          resolve({
+            status: response.statusCode,
+            body: answer === "" ? null : JSON.parse(answer),
+            headers: response.headers,
+          }),
+        );
+      },
+    )
+      .on("error", reject)
+      .end(text);
+  });
+}
+
+const call = (
+  method: string,
+  path: string,
+  options: { headers?: Headers; body?: object } = {},
+) => send(method, `/api/v1${path}`, options.headers, options.body);
+
+const logIn = (password = PASSWORD, headers?: Headers) =>
+  call("POST", "/session", { body: { password }, headers });
 
 /** Logs in, and returns what the browser would send from then on. */
 async function session(): Promise<Headers> {
@@ -135,24 +175,22 @@ describe("without a login", () => {
     ]);
     for (const { method, url, config } of routes) {
       if (config?.open) continue;
-      for (const headers of [
+      const attempts: Headers[] = [
         {},
         { authorization: "Bearer resinhelm_wrong" },
         { authorization: "Basic eDp5" },
         { cookie: "resinhelm_session=wrong; resinhelm_session=" },
-      ]) {
-        const response = await app.inject({
-          method: String(method) as InjectOptions["method"],
-          url: url.replace(":id", "x"),
-          headers: { host: "printers.example", ...headers },
-        });
-        expect([method, url, response.statusCode]).toEqual([method, url, 401]);
+      ];
+      for (const headers of attempts) {
+        const path = url.replace(":id", "x");
+        const { status } = await send(String(method), path, headers);
+        expect([method, url, status]).toEqual([method, url, 401]);
       }
     }
   });
 
   test("other spellings of a path don't get around it", async () => {
-    for (const url of [
+    for (const path of [
       "/api/v1/%70rinters",
       "/api/v1/printers/",
       "/api/v1//printers",
@@ -160,8 +198,8 @@ describe("without a login", () => {
       "/api/v1/health/../printers",
       "/api/v1/printers?x=/api/v1/health",
     ]) {
-      const { statusCode } = await app.inject({ url });
-      expect([url, statusCode]).toEqual([url, 401]);
+      const { status } = await send("GET", path);
+      expect([path, status]).toEqual([path, 401]);
     }
   });
 });
@@ -182,31 +220,31 @@ describe("login", () => {
     expect((await call("GET", "/session", { headers })).status).toBe(200);
     const out = await call("DELETE", "/session", { headers });
     expect(out.status).toBe(204);
-    expect(out.headers["set-cookie"]).toContain("Max-Age=0");
+    expect(String(out.headers["set-cookie"])).toContain("Max-Age=0");
     expect((await call("GET", "/printers", { headers })).status).toBe(401);
   });
 
   test("behind an HTTPS proxy, the cookie is for HTTPS only", async () => {
-    const { status, headers } = await logIn(PASSWORD, undefined, {
+    const { status, headers } = await logIn(PASSWORD, {
       origin: "https://printers.example",
     });
     expect(status).toBe(200);
-    expect(headers["set-cookie"]).toContain("; Secure");
+    expect(String(headers["set-cookie"])).toContain("; Secure");
   });
 
   test("a wrong password is refused, and slowed down per address", async () => {
     const guesses = await Promise.all(
-      Array.from({ length: 12 }, () => logIn("wrong", "10.0.0.9")),
+      Array.from({ length: 12 }, () => logIn("wrong")),
     );
     const statuses = guesses.map(({ status }) => status).sort();
     expect(statuses).toEqual([...Array(10).fill(401), 429, 429]);
     expect(guesses[0]?.headers["set-cookie"]).toBeUndefined();
     // Now even the right one has to wait, but only from that address.
-    expect(await logIn(PASSWORD, "10.0.0.9")).toMatchObject({
+    expect(await logIn()).toMatchObject({
       status: 429,
       body: { code: "too_many_attempts" },
     });
-    expect((await logIn(PASSWORD, "10.0.0.8")).status).toBe(200);
+    expect(await access.logIn(PASSWORD, "10.0.0.8")).toBeTruthy();
   });
 
   test("works again after a minute, and ends after 14 days", async () => {
@@ -288,19 +326,15 @@ test("other websites are refused, even with a login or token", async () => {
   for (const login of [cookie, token.headers]) {
     const headers = { ...login, origin: "https://example.com" };
     for (const { method, url } of routes) {
-      const response = await app.inject({
-        method: String(method) as InjectOptions["method"],
-        url: url.replace(":id", token.id),
-        headers: { host: "printers.example", ...headers },
-      });
-      expect([method, url, response.statusCode]).toEqual([method, url, 403]);
+      const path = url.replace(":id", token.id);
+      const { status } = await send(String(method), path, headers);
+      expect([method, url, status]).toEqual([method, url, 403]);
     }
   }
   expect(access.listTokens()).toHaveLength(1);
 });
 
 test("live updates end at logout, and when their token is revoked", async () => {
-  const url = await app.listen({ host: "127.0.0.1", port: 0 });
   const cookie = await session();
   const token = await newToken(cookie);
   const other = await newToken(cookie, "Other");
