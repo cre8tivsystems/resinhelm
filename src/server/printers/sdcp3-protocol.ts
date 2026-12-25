@@ -137,10 +137,9 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
   const active = machine.includes(MACHINE.printing);
   const showsLastJob =
     state === "idle" ||
-    (active
-      ? print.Status === PRINT.idle && layer !== 0
-      : machine.includes(MACHINE.transferring) ||
-        machine.includes(MACHINE.exposureTest));
+    state === "transferring" ||
+    state === "cleaning_or_testing" ||
+    (active && print.Status === PRINT.idle && layer !== 0);
   const job = showsLastJob
     ? { fileName: null, layer: null, totalLayers: null }
     : { fileName: nonEmpty(print.Filename), layer, totalLayers };
@@ -184,14 +183,18 @@ function readState(input: StateInput): PrinterState {
   ) {
     return "unknown";
   }
+  const active = machine.includes(MACHINE.printing);
   // During these the print status says nothing, so it isn't checked.
   if (machine.includes(MACHINE.selfCheck)) return "not_ready";
-  if (machine.includes(MACHINE.transferring)) return "transferring";
-  // The 16K also reports this while it cleans the tank.
-  if (machine.includes(MACHINE.exposureTest)) return "cleaning_or_testing";
+  // The protocol allows several codes at once, though the 16K never sent more
+  // than one. A print matters most.
+  if (!active) {
+    if (machine.includes(MACHINE.transferring)) return "transferring";
+    // The 16K also reports this while it cleans the tank.
+    if (machine.includes(MACHINE.exposureTest)) return "cleaning_or_testing";
+  }
   if (!PRINT_CODES.includes(print)) return "unknown";
 
-  const active = machine.includes(MACHINE.printing);
   // An old error number must not hide a finish.
   if (print === PRINT.complete) return "complete";
   if (failed && !active) return "error";
@@ -207,7 +210,8 @@ function readState(input: StateInput): PrinterState {
   if (print === PRINT.pausing) return "pausing";
   if (print === PRINT.paused) return "paused";
   if (print === PRINT.exposing || print === PRINT.lifting) return "printing";
-  // The layer may still be that of the last job.
+  // Only seen in the first message of a print, never between layers. The layer
+  // is still that of the last job.
   if (print === PRINT.idle && layer !== 0) return "preparing";
   // Homing or lowering. Between later layers this is normal printing.
   if (layer !== null && layer > 0) return "printing";

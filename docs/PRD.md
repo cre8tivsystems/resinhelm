@@ -126,7 +126,7 @@ Most of these came from other projects' published notes and code, mainly from on
 | A normal finish reports "stopping" before "complete" | Yes, for about 21 seconds, twice. It never sent "stopped" | Don't report a finished print as stopped |
 | The printer reports a self-check after it starts | Yes, for about 20 seconds | Show it as not ready, not as an error |
 | Preheating has no documented code. The 16K sends `HeatStatus`, `TempOfTank` and `TempTargetTank`, which the SDCP specification doesn't describe | Fields seen, but only with a warm vat: `HeatStatus` was always 0 and the tank was above its target | Before the first exposure, show preheating when `HeatStatus` is not 0 or the tank is below its target. Confirm this on a cold vat |
-| An idle printer still reports its last job, for example layer 969 of 969. So does one that is receiving a file, cleaning its tank or testing its exposure, and the first message of a new print | Yes, except during an exposure test | Show no job in these states |
+| An idle printer still reports its last job, for example layer 969 of 969. So does one that is receiving a file, cleaning its tank or testing its exposure, and the first message of a new print | Yes, except that we haven't run an exposure test. Tank cleaning uses the same code | Show no job in these states |
 | Tank cleaning is reported with the code for an exposure test (`CurrentStatus` 3) | Yes | Show one state for both: "Tank cleaning or exposure test" |
 | Satellite can be open at the same time | Yes, for almost 7 minutes during a print | No limit is needed for status |
 | The release film count goes up by one for each layer | Yes, in one print of 337 layers | Show it as a count with its limit |

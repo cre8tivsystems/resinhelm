@@ -204,6 +204,7 @@ describe("values", () => {
     });
     const current = { Status: 3, CurrentLayer: 12, TotalLayer: 337 };
     expect(readStatus({ CurrentStatus: [1, code] }, current)).toMatchObject({
+      state: "printing",
       layer: 12,
       totalLayers: 337,
     });

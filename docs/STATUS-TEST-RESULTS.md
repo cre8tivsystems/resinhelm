@@ -16,11 +16,15 @@
 
 **The printer keeps reporting its last job.** The spike saw this while idle. It also happens while the printer receives a file and cleans its tank, and in the first message of a new print. ResinHelm showed the old print as the current one, at 337 of 337 layers. This is fixed.
 
+**A print starts with one message that says "printing" and "idle" at once** (`CurrentStatus` 1, print status 0). It came three times in the recordings of the spike and this test, always first and never between layers. So ResinHelm can treat it as the start of a print without flickering later.
+
+**The printer never sent more than one `CurrentStatus` code at a time.** The protocol allows several. If that ever happens, ResinHelm shows the print.
+
 **Tank cleaning uses the code for an exposure test.** The printer sends `CurrentStatus` 3 for it, so the two can't be told apart. ResinHelm showed "Unknown state". It now shows "Tank cleaning or exposure test".
 
 **A normal finish never sends "stopped".** The codes went from printing (1/7, "stopping") straight to complete (0/9). The state stayed "complete" for 42 minutes, then went to idle shortly before the printer was turned off.
 
-**Losing a printer is noticed after 25 to 30 seconds.** In the network drop, no updates arrived for 175 seconds. In the power cycle it was 75 seconds. After the restart the printer reported its self-check for 21 seconds, then idle.
+**Losing a printer is noticed after 25 to 30 seconds.** In the network drop, no updates arrived for 175 seconds. In the power cycle it was 75 seconds. A lost connection can go unnoticed for up to 45 seconds, because a quiet printer sends a status only every 10 seconds and one may get lost. The page always shows when the last update came. After the restart the printer reported its self-check for 21 seconds, then idle.
 
 **The release film count went up by 337 during a print of 337 layers.** So it seems to count layers.
 
