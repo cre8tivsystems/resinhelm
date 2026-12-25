@@ -13,6 +13,8 @@ import {
 } from "@jest/globals";
 import type { FastifyInstance } from "fastify";
 import { type Browser, chromium, type Page } from "playwright-core";
+import { Access } from "../server/access/access.ts";
+import { savePassword } from "../server/access/password.ts";
 import { buildApp } from "../server/app.ts";
 import { HOST } from "../server/config.ts";
 import { PrinterRegistry } from "../server/printers/printer-registry.ts";
@@ -53,18 +55,7 @@ beforeEach(async () => {
   network = new SimulatedNetwork();
   registry = new PrinterRegistry({ dataFolder: folder, protocol: network });
   registry.start();
-  app = buildApp({ registry });
-  // Jest can't load the plugin that serves these files on Node 22.
-  app.get("/", (_request, reply) =>
-    reply.type("text/html").send(readFileSync(new URL("index.html", DIST))),
-  );
-  app.get<{ Params: { name: string } }>("/assets/:name", (request, reply) => {
-    const { name } = request.params;
-    return reply
-      .type(TYPES[name.split(".").at(-1) ?? ""] ?? "text/plain")
-      .send(readFileSync(new URL(`assets/${name}`, DIST)));
-  });
-  url = await app.listen({ host: HOST, port: 0 });
+  await serve();
 
   page = await browser.newPage({ viewport: { width: 1200, height: 900 } });
   page.setDefaultTimeout(10_000);
@@ -75,6 +66,27 @@ beforeEach(async () => {
     void dialog.dismiss();
   });
 });
+
+/** Starts the service, with whatever is in the data folder. */
+async function serve(port = 0): Promise<void> {
+  app = buildApp({ registry, access: new Access(folder) });
+  // Jest can't load the plugin that serves these files on Node 22.
+  const config = { open: true };
+  app.get("/", { config }, (_request, reply) =>
+    reply.type("text/html").send(readFileSync(new URL("index.html", DIST))),
+  );
+  app.get<{ Params: { name: string } }>(
+    "/assets/:name",
+    { config },
+    (request, reply) => {
+      const { name } = request.params;
+      return reply
+        .type(TYPES[name.split(".").at(-1) ?? ""] ?? "text/plain")
+        .send(readFileSync(new URL(`assets/${name}`, DIST)));
+    },
+  );
+  url = await app.listen({ host: HOST, port });
+}
 
 afterEach(async () => {
   await page.close();
@@ -385,8 +397,110 @@ test("it uses only the public API, and no other website", async () => {
   );
   expect(undocumented).toEqual([]);
   expect(requests.filter((request) => request.includes("/api/"))).toHaveLength(
-    5,
+    // The session, the live updates, and one for each of the four actions.
+    6,
   );
+});
+
+describe("with a password", () => {
+  const PASSWORD = "correct horse battery";
+  const password = () => page.getByLabel("Password");
+
+  beforeEach(async () => {
+    await network.add(A, "Left");
+    await registry.add(A);
+    await savePassword(folder, PASSWORD);
+    await app.close();
+    await serve();
+    await page.goto(url);
+    await password().waitFor();
+  });
+
+  const logIn = async () => {
+    await password().fill(PASSWORD);
+    await page.keyboard.press("Enter");
+    await card("Left").waitFor();
+  };
+
+  test("it shows printers only after a login, and none after logout", async () => {
+    expect(await page.getByText("Left").count()).toBe(0);
+    expect(await page.getByRole("alert").count()).toBe(0);
+    // Ready to type.
+    await page.keyboard.type("wrong");
+    await page.keyboard.press("Enter");
+    await page.getByRole("alert").getByText("password is wrong").waitFor();
+    // The wrong one is selected, so typing replaces it.
+    await page.keyboard.type(PASSWORD);
+    await page.keyboard.press("Enter");
+    await card("Left").waitFor();
+    await untilFocused("ResinHelm");
+    await page.reload();
+    await card("Left").waitFor();
+
+    await button("Log out").click();
+    await shown("Logged out.");
+    await password().waitFor();
+    expect(await card("Left").count()).toBe(0);
+    await page.reload();
+    await password().waitFor();
+  });
+
+  test("a restart of the service asks for the password again", async () => {
+    await logIn();
+    await app.close();
+    await shown("The connection to ResinHelm is lost");
+    await serve(Number(new URL(url).port));
+    await password().waitFor();
+    expect(await card("Left").count()).toBe(0);
+    await logIn();
+  });
+
+  test("a token is created, used and revoked", async () => {
+    await logIn();
+    await page.getByLabel("Name of the program").fill("Home Assistant");
+    await page.keyboard.press("Enter");
+    const field = page.getByLabel("Token for Home Assistant");
+    const token = await field.inputValue();
+    const status = async () => {
+      const headers = { authorization: `Bearer ${token}` };
+      return (await fetch(`${url}/api/v1/printers`, { headers })).status;
+    };
+    expect(await status()).toBe(200);
+    // It is shown only once.
+    await page.reload();
+    await button("Revoke Home Assistant").click();
+    expect(await field.count()).toBe(0);
+    await button("Revoke token").click();
+    await shown("Revoked Home Assistant.");
+    await untilFocused("API tokens");
+    expect(await status()).toBe(401);
+    expect(await button("Revoke Home Assistant").count()).toBe(0);
+  });
+
+  test("it fits a phone", async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const problems = () =>
+      page.evaluate(() => ({
+        wide: document.documentElement.scrollWidth > window.innerWidth,
+        small: [...document.querySelectorAll("button, input")].filter(
+          (each) =>
+            each.checkVisibility() && each.getBoundingClientRect().height < 44,
+        ).length,
+      }));
+    expect(await problems()).toEqual({ wide: false, small: 0 });
+    await logIn();
+    await page.getByLabel("Name of the program").fill("A".repeat(100));
+    await button("Create token").click();
+    await shown("Copy it now.");
+    expect(await problems()).toEqual({ wide: false, small: 0 });
+  });
+});
+
+test("without a password it says nothing about logins", async () => {
+  await page.goto(url);
+  await button("Find printers").waitFor();
+  expect(await button("Log out").count()).toBe(0);
+  expect(await page.getByText("API tokens").count()).toBe(0);
 });
 
 test("no other website may show it in a frame", async () => {

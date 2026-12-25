@@ -1,4 +1,6 @@
 import type { RouteOptions } from "fastify";
+import { Access } from "./access/access.ts";
+import { SESSION_COOKIE } from "./access/access-routes.ts";
 import { buildApp } from "./app.ts";
 import { PrinterRegistry } from "./printers/printer-registry.ts";
 import { sdcp3Protocol } from "./printers/sdcp3.ts";
@@ -10,10 +12,13 @@ const RESPONSES: Record<string, string> = {
   201: "Added",
   204: "Removed",
   400: "The request is not valid",
-  403: "The request came from another website",
-  404: "There is no such printer",
+  401: "Log in first, or the password or token is wrong",
+  403: "The request came from another website, or used a token where only a login is accepted",
+  404: "There is no such printer or token",
+  409: "No password is set",
   "4xx": "The request is not valid in another way",
   422: "No printer answered",
+  429: "Too many attempts",
   500: "Something went wrong in the service",
   503: "Not possible at the moment",
 };
@@ -27,6 +32,7 @@ export async function buildOpenApi(): Promise<Json> {
       dataFolder: "",
       protocol: sdcp3Protocol(),
     }),
+    access: new Access(""),
     onRoute: (route) => routes.push(route),
   });
   await app.ready();
@@ -51,7 +57,15 @@ export async function buildOpenApi(): Promise<Json> {
     },
     servers: [{ url: "http://127.0.0.1:4780" }],
     paths,
-    components: { schemas },
+    // Any one of these. The last means none, for when no password is set.
+    security: [{ token: [] }, { session: [] }, {}],
+    components: {
+      schemas,
+      securitySchemes: {
+        token: { type: "http", scheme: "bearer" },
+        session: { type: "apiKey", in: "cookie", name: SESSION_COOKIE },
+      },
+    },
   };
 }
 
@@ -72,6 +86,7 @@ function operation(route: RouteOptions, schemas: Json): Json {
   return {
     summary: schema.summary,
     description: schema.description,
+    security: route.config?.open ? [] : undefined,
     parameters: Object.entries(schema.params?.properties ?? {}).map(
       ([name, value]) => ({ name, in: "path", required: true, schema: value }),
     ),

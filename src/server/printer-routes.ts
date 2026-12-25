@@ -8,6 +8,8 @@ import {
   PrinterList,
   RenamePrinter,
 } from "../shared/api.ts";
+import type { Access } from "./access/access.ts";
+import { COMMON_ERRORS } from "./errors.ts";
 import { LiveUpdates } from "./live-updates.ts";
 import type {
   PrinterRegistry,
@@ -16,14 +18,6 @@ import type {
 
 const PrinterId = Type.Object({ id: Type.String() });
 type PrinterId = Type.Static<typeof PrinterId>;
-
-/** Every route can get a malformed request, refuse the origin or fail. */
-export const COMMON_ERRORS = {
-  400: ApiError,
-  403: ApiError,
-  "4xx": ApiError,
-  500: ApiError,
-};
 
 declare module "fastify" {
   /** For the OpenAPI file. Fastify itself ignores these. */
@@ -37,6 +31,7 @@ declare module "fastify" {
 export function addPrinterRoutes(
   app: FastifyInstance,
   registry: PrinterRegistry,
+  access: Access,
 ): void {
   const list = (): PrinterList => ({ printers: registry.list().map(toApi) });
 
@@ -158,8 +153,12 @@ export function addPrinterRoutes(
         },
       },
     },
-    (_request, reply) => {
+    (request, reply) => {
       updates.add(reply.raw);
+      if (request.caller !== null) {
+        const stop = access.onEnded(request.caller, () => reply.raw.destroy());
+        reply.raw.on("close", stop);
+      }
       // Only now: until here, a failure still gets a normal answer.
       reply.hijack();
     },

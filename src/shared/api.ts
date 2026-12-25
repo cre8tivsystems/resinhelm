@@ -1,5 +1,5 @@
 import Type from "typebox";
-import { MAX_NAME_LENGTH } from "./limits.ts";
+import { MAX_NAME_LENGTH, MAX_PASSWORD_LENGTH } from "./limits.ts";
 
 // The service checks requests and writes responses with these schemas, and
 // docs/openapi.json is made from them. A title makes a named schema there.
@@ -165,6 +165,53 @@ export const FoundPrinters = Type.Object(
 );
 export type FoundPrinters = Type.Static<typeof FoundPrinters>;
 
+/** Response of GET and POST /api/v1/session. */
+export const Session = Type.Object(
+  {
+    loginRequired: Type.Boolean({
+      description: "False when no password is set, so nobody needs to log in.",
+    }),
+  },
+  { title: "Session" },
+);
+export type Session = Type.Static<typeof Session>;
+
+export const LogIn = Type.Object(
+  { password: Type.String({ maxLength: MAX_PASSWORD_LENGTH }) },
+  { title: "LogIn" },
+);
+export type LogIn = Type.Static<typeof LogIn>;
+
+const tokenFields = {
+  id: Type.String({ description: "For revoking it. Not a secret." }),
+  name: Type.String(),
+  createdAt: Type.String({ format: "date-time" }),
+};
+
+export const ApiToken = Type.Object(tokenFields, { title: "ApiToken" });
+export type ApiToken = Type.Static<typeof ApiToken>;
+
+export const ApiTokenList = Type.Object(
+  { tokens: Type.Array(ApiToken) },
+  { title: "ApiTokenList" },
+);
+export type ApiTokenList = Type.Static<typeof ApiTokenList>;
+
+export const CreateToken = Type.Object(
+  { name: Type.String({ minLength: 1, maxLength: MAX_NAME_LENGTH }) },
+  { title: "CreateToken" },
+);
+export type CreateToken = Type.Static<typeof CreateToken>;
+
+export const NewApiToken = Type.Object(
+  {
+    ...tokenFields,
+    token: Type.String({ description: "The secret. It isn't shown again." }),
+  },
+  { title: "NewApiToken" },
+);
+export type NewApiToken = Type.Static<typeof NewApiToken>;
+
 export const ApiError = Type.Object(
   {
     code: Type.Enum([
@@ -172,12 +219,18 @@ export const ApiError = Type.Object(
       "internal_error",
       "invalid_name",
       "invalid_request",
+      "login_required",
+      "no_password_set",
       "no_printer_found",
       "not_found",
       "not_running",
       "origin_not_allowed",
+      "password_login_required",
       "search_failed",
+      "too_many_attempts",
       "unknown_printer",
+      "unknown_token",
+      "wrong_password",
     ]),
     message: Type.String({ description: "For showing to a person." }),
   },

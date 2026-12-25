@@ -4,8 +4,15 @@ import Fastify, {
   type RouteOptions,
 } from "fastify";
 import { type ApiError, Health } from "../shared/api.ts";
+import {
+  type Access,
+  AccessError,
+  type AccessErrorCode,
+} from "./access/access.ts";
+import { addAccessRoutes, requireLogin } from "./access/access-routes.ts";
+import { OPEN_ERRORS } from "./errors.ts";
 import { isOwnOrigin } from "./origin.ts";
-import { addPrinterRoutes, COMMON_ERRORS } from "./printer-routes.ts";
+import { addPrinterRoutes } from "./printer-routes.ts";
 import {
   type PrinterRegistry,
   RegistryError,
@@ -14,19 +21,24 @@ import {
 
 export interface AppOptions {
   registry: PrinterRegistry;
+  access: Access;
   /** Write logs to standard output. */
   logger?: boolean;
   /** Called for every route, to describe the API. */
   onRoute?: (route: RouteOptions) => void;
 }
 
-const STATUS_CODES: Record<RegistryErrorCode, number> = {
+const STATUS_CODES: Record<RegistryErrorCode | AccessErrorCode, number> = {
   address_not_allowed: 400,
   invalid_name: 400,
+  no_password_set: 409,
   no_printer_found: 422,
   not_running: 503,
   search_failed: 503,
+  too_many_attempts: 429,
   unknown_printer: 404,
+  unknown_token: 404,
+  wrong_password: 401,
 };
 
 /** Builds the API without starting it. */
@@ -39,13 +51,15 @@ export function buildApp(options: AppOptions): FastifyInstance {
   if (options.onRoute !== undefined) app.addHook("onRoute", options.onRoute);
 
   app.addHook("onRequest", async (request, reply) => {
-    if (isOwnOrigin(request.headers.host, request.headers.origin)) return;
+    const { host, origin } = request.headers;
+    if (isOwnOrigin(host, origin, options.access.loginRequired)) return;
     const error: ApiError = {
       code: "origin_not_allowed",
       message: "Other websites can't use this service.",
     };
     return reply.code(403).send(error);
   });
+  requireLogin(app, options.access);
 
   // Our page needs nothing from elsewhere, and no other website may show it in
   // a frame, where it could trick someone into clicking a button.
@@ -58,7 +72,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
-    if (error instanceof RegistryError) {
+    if (error instanceof RegistryError || error instanceof AccessError) {
       const { code, message } = error;
       return reply.code(STATUS_CODES[code]).send({ code, message });
     }
@@ -82,14 +96,16 @@ export function buildApp(options: AppOptions): FastifyInstance {
   app.get(
     "/api/v1/health",
     {
+      config: { open: true },
       schema: {
         summary: "Check that the service runs",
-        response: { 200: Health, ...COMMON_ERRORS },
+        response: { 200: Health, ...OPEN_ERRORS },
       },
     },
     async (): Promise<Health> => ({ status: "ok" }),
   );
-  addPrinterRoutes(app, options.registry);
+  addAccessRoutes(app, options.access);
+  addPrinterRoutes(app, options.registry, options.access);
 
   return app;
 }

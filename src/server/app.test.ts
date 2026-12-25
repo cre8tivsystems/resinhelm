@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "@jest/globals";
-import { DEFAULT_PORT, readPort } from "./config.ts";
+import { DEFAULT_PORT, readHost, readPort } from "./config.ts";
 
 describe("port setting", () => {
   test("uses the default when it is not set", () => {
@@ -23,6 +23,100 @@ describe("port setting", () => {
     expect(() => readPort(value)).toThrow("RESINHELM_PORT");
   });
 });
+
+describe("host setting", () => {
+  test.each([undefined, "", "127.0.0.1", "127.0.0.2", "::1", "localhost"])(
+    "%s needs no password",
+    (value) => {
+      expect(readHost(value, false)).toBe(value || "127.0.0.1");
+    },
+  );
+
+  test.each(["0.0.0.0", "::", "192.168.1.5", "127.example.com", "printers"])(
+    "%s needs a password",
+    (value) => {
+      expect(() => readHost(value, false)).toThrow("npm run password");
+      expect(readHost(value, true)).toBe(value);
+    },
+  );
+});
+
+/** Runs one of our programs to its end. */
+async function run(
+  file: string,
+  settings: Record<string, string>,
+  input = "",
+): Promise<{ code: number | null; output: string }> {
+  const program = spawn(
+    process.execPath,
+    [fileURLToPath(new URL(file, import.meta.url))],
+    { env: { ...process.env, ...settings } },
+  );
+  let output = "";
+  for (const stream of [program.stdout, program.stderr]) {
+    stream.on("data", (chunk) => {
+      output += chunk;
+    });
+  }
+  program.stdin.end(input);
+  const [code] = await once(program, "close");
+  return { code, output };
+}
+
+test("it doesn't start on the network without a password", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "resinhelm-"));
+  try {
+    const { code, output } = await run("./main.ts", {
+      RESINHELM_HOST: "0.0.0.0",
+      RESINHELM_PORT: String(await freePort()),
+      RESINHELM_DATA: folder,
+      RESINHELM_SIMULATOR: "1",
+    });
+    expect(code).toBe(1);
+    expect(output).toContain("Set a password before listening on 0.0.0.0");
+    expect(output).not.toContain("Server listening");
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
+}, 30_000);
+
+test("the password command sets it, and the service then needs it", async () => {
+  await withService(
+    { RESINHELM_SIMULATOR: "1" },
+    async (port) => {
+      const url = `http://127.0.0.1:${port}`;
+      expect((await fetch(`${url}/api/v1/printers`)).status).toBe(401);
+      expect((await fetch(`${url}/api/v1/health`)).status).toBe(200);
+      // The page has the login form, so it loads.
+      const page = await fetch(url);
+      expect(page.status).toBe(200);
+      const script = /src="([^"]+\.js)"/.exec(await page.text())?.[1];
+      expect((await fetch(`${url}${script}`)).status).toBe(200);
+      const login = await fetch(`${url}/api/v1/session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "correct horse battery" }),
+      });
+      expect(login.status).toBe(200);
+    },
+    async (folder) => {
+      const settings = { RESINHELM_DATA: folder };
+      const short = await run("./set-password.ts", settings, "short\n");
+      expect(short).toMatchObject({ code: 1 });
+      expect(short.output).toContain("at least 12 characters");
+      expect(await run("./set-password.ts", settings)).toMatchObject({
+        code: 1,
+      });
+      const set = await run(
+        "./set-password.ts",
+        settings,
+        "correct horse battery\n",
+      );
+      expect(set).toMatchObject({ code: 0 });
+      expect(set.output).not.toContain("horse");
+    },
+  );
+}, 30_000);
 
 /** Asks the operating system for a port that is free now. */
 async function freePort(): Promise<number> {
@@ -41,9 +135,11 @@ async function freePort(): Promise<number> {
 async function withService(
   settings: Record<string, string>,
   check: (port: number) => Promise<void>,
+  prepare?: (dataFolder: string) => Promise<void>,
 ): Promise<void> {
   const port = await freePort();
   const dataFolder = mkdtempSync(join(tmpdir(), "resinhelm-"));
+  await prepare?.(dataFolder);
   const main = fileURLToPath(new URL("./main.ts", import.meta.url));
   const service: ChildProcess = spawn(process.execPath, [main], {
     env: {
@@ -52,6 +148,7 @@ async function withService(
       // An empty folder: a developer's own printers must not be contacted.
       RESINHELM_DATA: dataFolder,
       RESINHELM_SIMULATOR: "",
+      RESINHELM_HOST: "",
       ...settings,
     },
     stdio: ["ignore", "pipe", "inherit"],
