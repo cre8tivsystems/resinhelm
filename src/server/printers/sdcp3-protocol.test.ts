@@ -155,6 +155,7 @@ describe("states when the printer reports more than one thing", () => {
   test.each<[number, PrinterState]>([
     [4, "not_ready"],
     [2, "transferring"],
+    [3, "cleaning_or_testing"],
   ])(
     "machine status %d decides alone, and an unknown print status is kept",
     (code, state) => {
@@ -187,6 +188,46 @@ describe("values", () => {
         progress: null,
         estimatedRemainingMs: null,
       },
+    });
+  });
+
+  test.each([
+    ["receiving a file", 2],
+    ["an exposure test", 3],
+  ])("%s shows no job, unless the printer is printing", (_, code) => {
+    const last = { Status: 0, CurrentLayer: 337, TotalLayer: 337 };
+    expect(readStatus({ CurrentStatus: [code] }, last)).toMatchObject({
+      fileName: null,
+      layer: null,
+      totalLayers: null,
+      progress: null,
+    });
+    const current = { Status: 3, CurrentLayer: 12, TotalLayer: 337 };
+    expect(readStatus({ CurrentStatus: [1, code] }, current)).toMatchObject({
+      state: "printing",
+      layer: 12,
+      totalLayers: 337,
+    });
+  });
+
+  test("a print that is starting doesn't show the finished one", () => {
+    const update = readStatus(
+      { CurrentStatus: [1] },
+      {
+        Status: 0,
+        CurrentLayer: 337,
+        TotalLayer: 337,
+        TotalTicks: 5,
+        CurrentTicks: 5,
+      },
+    );
+    expect(update).toMatchObject({
+      state: "preparing",
+      fileName: null,
+      layer: null,
+      totalLayers: null,
+      progress: null,
+      estimatedRemainingMs: null,
     });
   });
 

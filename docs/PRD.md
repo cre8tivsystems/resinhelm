@@ -90,7 +90,7 @@ The API is described in an OpenAPI file in the repo: [`openapi.json`](openapi.js
 
 ### Draft printer states
 
-`offline`, `not_ready`, `idle`, `preparing`, `preheating`, `printing`, `pausing`, `paused`, `stopping`, `stopped`, `complete`, `transferring`, `checking_file`, `error`, `unknown`
+`offline`, `not_ready`, `idle`, `preparing`, `preheating`, `printing`, `pausing`, `paused`, `stopping`, `stopped`, `complete`, `transferring`, `checking_file`, `cleaning_or_testing`, `error`, `unknown`
 
 ## Security
 
@@ -114,7 +114,7 @@ The printers accept commands from anyone on the network without a login, so the 
 
 ## Known printer behaviour
 
-Most of these came from other projects' published notes and code, mainly from one 16K on firmware V1.5.6. The "Checked" column shows what [spike 001](SPIKE-001-RESULTS.md) found on our Saturn 4 Ultra 16K with firmware V1.5.9. **Confirm anything marked "Not tested" before relying on it.**
+Most of these came from other projects' published notes and code, mainly from one 16K on firmware V1.5.6. The "Checked" column shows what [spike 001](SPIKE-001-RESULTS.md) and the [status test](STATUS-TEST-RESULTS.md) found on our Saturn 4 Ultra 16K with firmware V1.5.9. **Confirm anything marked "Not tested" before relying on it.**
 
 | Behaviour | Checked | What it means for us |
 |---|---|---|
@@ -123,10 +123,14 @@ Most of these came from other projects' published notes and code, mainly from on
 | The camera refuses TCP, and each attempt leaks a slot | Yes. A power cycle cleared it | Use UDP only |
 | The camera stream's timestamps run about 11 times too fast | Yes | Use arrival time or frame counts |
 | Opening the camera in the first few layers can jam it | Not tested. Opening at layer 3 worked | Wait until layer 3 |
-| A normal finish reports "stopping" before "complete" | Yes, for about 21 seconds | Don't report a finished print as stopped |
+| A normal finish reports "stopping" before "complete" | Yes, for about 21 seconds, twice. It never sent "stopped" | Don't report a finished print as stopped |
 | The printer reports a self-check after it starts | Yes, for about 20 seconds | Show it as not ready, not as an error |
 | Preheating has no documented code. The 16K sends `HeatStatus`, `TempOfTank` and `TempTargetTank`, which the SDCP specification doesn't describe | Fields seen, but only with a warm vat: `HeatStatus` was always 0 and the tank was above its target | Before the first exposure, show preheating when `HeatStatus` is not 0 or the tank is below its target. Confirm this on a cold vat |
-| An idle printer still reports its last job, for example layer 969 of 969 | Yes | Show no job while the printer is idle |
+| An idle printer still reports its last job, for example layer 969 of 969. So does one that is receiving a file, cleaning its tank or testing its exposure, and the first message of a new print | Yes, except that we haven't run an exposure test. Tank cleaning uses the same code | Show no job in these states |
+| Tank cleaning is reported with the code for an exposure test (`CurrentStatus` 3) | Yes | Show one state for both: "Tank cleaning or exposure test" |
+| Satellite can be open at the same time | Yes, for almost 7 minutes during a print | No limit is needed for status |
+| The release film count goes up by one for each layer | Yes, in one print of 337 layers | Show it as a count with its limit |
+| The printer's time estimate can be far off | Yes. About a quarter too high through one print | Call it an estimate |
 | One discovery request may get no reply | Yes | Repeat it, and send it from every network adapter |
 | A file can be listed before it is ready to print | Not tested | Wait for the printer to leave its transfer state |
 | Deleting a missing file still reports success | Not tested | Re-read the file list to confirm |

@@ -132,11 +132,17 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
     heating: isHeating(status.HeatStatus, temperatures),
     failed: error !== null,
   });
-  // An idle printer still reports its last job.
-  const job =
-    state === "idle"
-      ? { fileName: null, layer: null, totalLayers: null }
-      : { fileName: nonEmpty(print.Filename), layer, totalLayers };
+  // Without a print, the printer still reports its last job. A new print starts
+  // with one such message too: its print status is still idle.
+  const active = machine.includes(MACHINE.printing);
+  const showsLastJob =
+    state === "idle" ||
+    state === "transferring" ||
+    state === "cleaning_or_testing" ||
+    (active && print.Status === PRINT.idle && layer !== 0);
+  const job = showsLastJob
+    ? { fileName: null, layer: null, totalLayers: null }
+    : { fileName: nonEmpty(print.Filename), layer, totalLayers };
 
   return {
     state,
@@ -145,9 +151,10 @@ function readStatus(status: Record<string, unknown>): StatusUpdate {
       job.layer === null || job.totalLayers === null
         ? null
         : Math.min(1, job.layer / job.totalLayers),
-    estimatedRemainingMs: machine.includes(MACHINE.printing)
-      ? remaining(count(print.CurrentTicks), count(print.TotalTicks))
-      : null,
+    estimatedRemainingMs:
+      active && !showsLastJob
+        ? remaining(count(print.CurrentTicks), count(print.TotalTicks))
+        : null,
     temperatures,
     error,
     releaseFilmUsed: count(status.ReleaseFilm),
@@ -176,14 +183,18 @@ function readState(input: StateInput): PrinterState {
   ) {
     return "unknown";
   }
+  const active = machine.includes(MACHINE.printing);
   // During these the print status says nothing, so it isn't checked.
   if (machine.includes(MACHINE.selfCheck)) return "not_ready";
-  if (machine.includes(MACHINE.transferring)) return "transferring";
-  // The PRD has no state for an exposure test.
-  if (machine.includes(MACHINE.exposureTest)) return "unknown";
+  // The protocol allows several codes at once, though the 16K never sent more
+  // than one. A print matters most.
+  if (!active) {
+    if (machine.includes(MACHINE.transferring)) return "transferring";
+    // The 16K also reports this while it cleans the tank.
+    if (machine.includes(MACHINE.exposureTest)) return "cleaning_or_testing";
+  }
   if (!PRINT_CODES.includes(print)) return "unknown";
 
-  const active = machine.includes(MACHINE.printing);
   // An old error number must not hide a finish.
   if (print === PRINT.complete) return "complete";
   if (failed && !active) return "error";
@@ -199,7 +210,10 @@ function readState(input: StateInput): PrinterState {
   if (print === PRINT.pausing) return "pausing";
   if (print === PRINT.paused) return "paused";
   if (print === PRINT.exposing || print === PRINT.lifting) return "printing";
-  // Idle, homing or lowering. Between later layers this is normal printing.
+  // Only seen in the first message of a print, never between layers. The layer
+  // is still that of the last job.
+  if (print === PRINT.idle && layer !== 0) return "preparing";
+  // Homing or lowering. Between later layers this is normal printing.
   if (layer !== null && layer > 0) return "printing";
   return heating && layer === 0 ? "preheating" : "preparing";
 }

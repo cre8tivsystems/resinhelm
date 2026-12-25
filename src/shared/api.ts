@@ -30,6 +30,7 @@ export const PrinterState = Type.Enum(
     "complete",
     "transferring",
     "checking_file",
+    "cleaning_or_testing",
     "error",
     "unknown",
   ],
