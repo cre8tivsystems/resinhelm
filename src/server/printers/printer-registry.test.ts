@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, test } from "@jest/globals";
 import { SimulatedPrinter } from "../../simulator/simulated-printer.ts";
 import type { FoundPrinter, PrinterProtocol } from "./driver.ts";
 import { PrinterRegistry } from "./printer-registry.ts";
+import { sdcp3Protocol } from "./sdcp3.ts";
 import { Sdcp3Driver } from "./sdcp3-driver.ts";
 
 const A = "10.0.0.1";
@@ -29,10 +30,14 @@ let registry: PrinterRegistry;
 let printers: SimulatedPrinter[];
 /** Which simulated printer has which address on the pretend network. */
 let network: Map<string, SimulatedPrinter>;
+let searches: number;
 
 /** Real drivers and simulated printers, with pretend addresses. */
 const protocol: PrinterProtocol = {
-  search: async () => [...network].map(([address, p]) => found(address, p)),
+  search: async () => {
+    searches++;
+    return [...network].map(([address, p]) => found(address, p));
+  },
   identify: async (address) => {
     const printer = network.get(address);
     await sleep(10);
@@ -87,6 +92,7 @@ beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "resinhelm-"));
   printers = [];
   network = new Map();
+  searches = 0;
   open();
 });
 
@@ -118,6 +124,23 @@ describe("adding", () => {
     },
   );
 
+  test("a refused address gets no traffic from the real protocol", async () => {
+    const simulated = await printerAt(A, "board-a");
+    registry.stop();
+    const { port, discoveryPort } = simulated;
+    registry = new PrinterRegistry({
+      dataFolder: folder,
+      protocol: sdcp3Protocol({ port, discoveryPort, waitMs: 200 }),
+    });
+    registry.start();
+    await expect(registry.add("127.0.0.1")).rejects.toMatchObject({
+      code: "address_not_allowed",
+    });
+    await sleep(100);
+    expect(simulated.connections).toBe(0);
+    expect(simulated.discoveryRequests).toEqual([]);
+  });
+
   test("nothing is saved when no printer answers", async () => {
     await expect(registry.add(A)).rejects.toMatchObject({
       code: "no_printer_found",
@@ -132,6 +155,13 @@ describe("adding", () => {
     const again = await registry.add(A);
     expect(results.map(({ created }) => created).sort()).toEqual([false, true]);
     expect(again.created).toBe(false);
+    expect(registry.list()).toHaveLength(1);
+  });
+
+  test("one printer added at two addresses at the same time is saved once", async () => {
+    const simulated = await printerAt(A, "board-a");
+    network.set(B, simulated);
+    await Promise.all([registry.add(A), registry.add(B), registry.discover()]);
     expect(registry.list()).toHaveLength(1);
   });
 
@@ -155,6 +185,9 @@ describe("renaming and removing", () => {
     const { printer } = await registry.add(A);
     expect(registry.rename(printer.id, "  Left  ").name).toBe("Left");
     expect(registry.list()[0]?.name).toBe("Left");
+    const longest = "x".repeat(100);
+    expect(registry.rename(printer.id, longest).name).toBe(longest);
+    registry.rename(printer.id, "Left");
     for (const name of ["", "  ", "x".repeat(101)]) {
       expect(() => registry.rename(printer.id, name)).toThrow("Enter a name");
     }
@@ -208,6 +241,17 @@ describe("the saved file", () => {
     writeFileSync(file, text);
     expect(() => open()).toThrow("Can't read the saved printers");
     expect(readFileSync(file, "utf8")).toBe(text);
+  });
+
+  test("a draft left by a crash is ignored and replaced", async () => {
+    await printerAt(A, "board-a");
+    const { printer } = await registry.add(A);
+    registry.stop();
+    writeFileSync(join(folder, "printers.json.tmp"), '{"version":1,"pri');
+    open();
+    expect(registry.list()).toHaveLength(1);
+    registry.rename(printer.id, "Left");
+    expect(readdirSync(folder)).toEqual(["printers.json"]);
   });
 
   test("an address that is not allowed is not contacted", async () => {
@@ -267,6 +311,19 @@ describe("discovery", () => {
     open();
     expect(registry.list().map(({ address }) => address)).toEqual([B, A]);
   });
+});
+
+test("an offline printer is searched for, but not after a stop", async () => {
+  const simulated = await printerAt(A, "board-a");
+  await registry.add(A);
+  registry.stop();
+  await simulated.stop();
+  open(30);
+  await until(() => searches >= 2);
+  registry.stop();
+  const before = searches;
+  await sleep(200);
+  expect(searches).toBe(before);
 });
 
 test("a printer found while the service stops is not added", async () => {

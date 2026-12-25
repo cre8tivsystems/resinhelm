@@ -28,7 +28,7 @@ Saved printers go in `data`, which git ignores. Set `RESINHELM_DATA` to use anot
 
 ## Layout
 
-- `src/server`: the service. Everything specific to SDCP 3 stays in `src/server/printers/sdcp3-*`, behind the interface in `driver.ts`
+- `src/server`: the service. Everything specific to SDCP 3 stays in `src/server/printers/sdcp3*`, behind the interface in `driver.ts`
 - `src/simulator`: the simulated printer
 - `src/web`: the web page. It uses only the public API
 - `src/shared`: API types used by both

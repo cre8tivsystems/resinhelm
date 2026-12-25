@@ -93,6 +93,10 @@ describe("search", () => {
     ).rejects.toThrow();
   });
 
+  test("a computer without a network is an error, not an empty result", async () => {
+    await expect(searchPrinters({ routes: [] })).rejects.toThrow("network");
+  });
+
   test("ends early when it is cancelled", async () => {
     const started = Date.now();
     const result = await searchPrinters({
@@ -123,6 +127,22 @@ describe("identify", () => {
     printer.ignoreDiscovery = Number.POSITIVE_INFINITY;
     expect(await protocol().identify(LOCAL)).toEqual(found);
     expect(new Set(printer.commands)).toEqual(new Set([0, 1]));
+  });
+
+  test("doesn't wait for a name that the printer doesn't have", async () => {
+    await printer.stop();
+    printer = new SimulatedPrinter({ mainboardId: "test-board", name: "" });
+    printer.ignoreDiscovery = Number.POSITIVE_INFINITY;
+    await printer.start();
+    const { port, discoveryPort } = printer;
+    const started = Date.now();
+    const result = await sdcp3Protocol({
+      port,
+      discoveryPort,
+      waitMs: 10_000,
+    }).identify(LOCAL);
+    expect(result).toEqual({ ...found, name: null });
+    expect(Date.now() - started).toBeLessThan(3_000);
   });
 
   test("is null when nothing answers", async () => {

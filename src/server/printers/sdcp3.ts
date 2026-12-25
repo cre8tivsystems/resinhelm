@@ -80,8 +80,9 @@ function readIdentity(
     };
     const timer = setTimeout(finish, waitMs);
     signal.addEventListener("abort", finish);
-    driver.onUpdate(({ mainboardId, name }) => {
-      if (mainboardId !== null && name !== null) finish();
+    // The name and model arrive together. Some printers may have no name.
+    driver.onUpdate(({ mainboardId, name, model }) => {
+      if (mainboardId !== null && (name ?? model) !== null) finish();
     });
     driver.start();
   });

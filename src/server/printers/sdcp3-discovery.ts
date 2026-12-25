@@ -50,6 +50,9 @@ function networkBroadcast(address: string, netmask: string): string {
 export async function searchPrinters(
   options: SearchOptions,
 ): Promise<FoundPrinter[]> {
+  if (options.routes.length === 0) {
+    throw new Error("This computer has no network connection");
+  }
   const found = new Map<string, FoundPrinter>();
   const results = await Promise.allSettled(
     options.routes.map((route) => ask(route, options, found)),
