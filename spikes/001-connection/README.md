@@ -29,6 +29,7 @@ node src/watch.ts <printer IP>
 | `--camera now` | Open the camera while the printer is idle too. It still waits for layer 3 if a print is running |
 | `--camera off` | Status only |
 | `--video-command` | Try this if the camera won't open without it |
+| `--camera-timeout 300` | Let ffmpeg wait this many seconds for the printer before it gives up. The default is 15 |
 | `--seconds 30` | Stop by itself after 30 seconds |
 
 **To stop, press Ctrl+C once and wait for the summary.** Don't close the window or end the program from Task Manager: that can leave a camera slot stuck until the printer is power-cycled.

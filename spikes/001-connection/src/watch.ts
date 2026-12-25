@@ -14,6 +14,7 @@ const usage = `Usage: node src/watch.ts <printer IP> [options]
                              now: also while the printer is idle
                              off: status only
   --video-command            ask the printer to enable the stream first (command 386)
+  --camera-timeout <n>       seconds that ffmpeg waits for the printer (default 15)
   --seconds <n>              stop after n seconds
   --mainboard-id <id>        only if the printer doesn't answer the lookup`;
 
@@ -29,6 +30,7 @@ function readArgs() {
       options: {
         camera: { type: "string", default: "print" },
         "video-command": { type: "boolean", default: false },
+        "camera-timeout": { type: "string", default: "15" },
         seconds: { type: "string" },
         "mainboard-id": { type: "string" },
       },
@@ -44,6 +46,8 @@ if (!isIPv4(ip)) fail("Give the printer's IP address.");
 if (!["print", "now", "off"].includes(values.camera)) fail("--camera must be print, now or off.");
 const seconds = values.seconds === undefined ? undefined : Number(values.seconds);
 if (seconds !== undefined && !(seconds > 0)) fail("--seconds must be a positive number.");
+const timeoutSeconds = Number(values["camera-timeout"]);
+if (!(timeoutSeconds > 0)) fail("--camera-timeout must be a positive number.");
 if (values.camera !== "off" && spawnSync("ffmpeg", ["-version"]).status !== 0) {
   fail("ffmpeg was not found. Install it, or use --camera off.");
 }
@@ -68,7 +72,7 @@ const session = new Session({
     mainboardId: values["mainboard-id"] ?? printer?.mainboardId ?? "",
     connectionId: printer?.connectionId ?? "",
   },
-  camera: { url: `rtsp://${ip}:554/video` },
+  camera: { url: `rtsp://${ip}:554/video`, timeoutSeconds },
   mode: values.camera as CameraMode,
   videoCommand: values["video-command"],
   log,
