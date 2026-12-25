@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { MAX_NAME_LENGTH } from "../../shared/api.ts";
+import { MAX_NAME_LENGTH } from "../../shared/limits.ts";
 import { isPrivateAddress } from "./addresses.ts";
 import {
   emptySnapshot,

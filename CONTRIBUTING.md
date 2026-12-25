@@ -2,7 +2,7 @@
 
 ## Set up
 
-You need Git and Node.js 22.18 or newer.
+You need Git, Node.js 22.18 or newer, and Chrome or Edge. The tests open the web page in that browser, without showing it.
 
 | Task              | Command         |
 | ----------------- | --------------- |
@@ -12,7 +12,7 @@ You need Git and Node.js 22.18 or newer.
 
 `npm start` builds the web page, then serves it at http://127.0.0.1:4780. Only your own computer can connect. Set `RESINHELM_PORT` to use another port.
 
-`npm run check` runs type checking, linting, tests and the web build. The same command runs on every pull request, on Linux and Windows. `npm run format` fixes formatting.
+`npm run check` runs type checking, linting, the web build and the tests. The same command runs on every pull request, on Linux and Windows. `npm run format` fixes formatting.
 
 While you work on the page, run `npm run dev` in one terminal and `npm run dev:web` in another. Both reload when you save. `dev:web` expects the service on its default port.
 

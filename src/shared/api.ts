@@ -1,4 +1,5 @@
 import Type from "typebox";
+import { MAX_NAME_LENGTH } from "./limits.ts";
 
 // The service checks requests and writes responses with these schemas, and
 // docs/openapi.json is made from them. A title makes a named schema there.
@@ -136,8 +137,6 @@ export const AddPrinter = Type.Object(
   { title: "AddPrinter" },
 );
 export type AddPrinter = Type.Static<typeof AddPrinter>;
-
-export const MAX_NAME_LENGTH = 100;
 
 export const RenamePrinter = Type.Object(
   { name: Type.String({ minLength: 1, maxLength: MAX_NAME_LENGTH }) },

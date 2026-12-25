@@ -1,39 +1,61 @@
-import { type ReactElement, useEffect, useState } from "react";
-import type { Health } from "../shared/api.ts";
+import { type ReactElement, useRef, useState } from "react";
+import { AddPrinters } from "./add-printers.tsx";
+import { PrinterCard } from "./printer-card.tsx";
+import { useLivePrinters } from "./service.ts";
 
-type ServiceState = "checking" | Health["status"] | "unreachable";
-
-const MESSAGES: Record<ServiceState, string> = {
-  checking: "Checking the service…",
-  ok: "The service is running.",
-  unreachable: "The service can't be reached.",
-};
-
-/** Asks the service for its health through the public API. */
-async function fetchHealth(signal: AbortSignal): Promise<Health> {
-  const response = await fetch("/api/v1/health", { signal });
-  if (!response.ok) throw new Error(`Health returned ${response.status}`);
-  return (await response.json()) as Health;
-}
-
-/** The whole page. Printers arrive in issue #12. */
+/** The whole page. */
 export function App(): ReactElement {
-  const [state, setState] = useState<ServiceState>("checking");
+  const { printers, connected } = useLivePrinters();
+  const [message, setMessage] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchHealth(controller.signal)
-      .then((health) => setState(health.status))
-      .catch(() => {
-        if (!controller.signal.aborted) setState("unreachable");
-      });
-    return () => controller.abort();
-  }, []);
+  const removed = (name: string) => {
+    setMessage(`Removed ${name}.`);
+    // The button that was used is gone, so the focus needs a new place.
+    heading.current?.focus();
+  };
 
   return (
-    <main>
-      <h1>ResinHelm</h1>
-      <p role="status">{MESSAGES[state]}</p>
-    </main>
+    <>
+      <header className="top">
+        <h1 ref={heading} tabIndex={-1}>
+          ResinHelm
+        </h1>
+      </header>
+      <main>
+        {!connected && (
+          <p className="problem" role="alert">
+            The connection to ResinHelm is lost. Trying again…
+            {printers !== null && " These values may be out of date."}
+          </p>
+        )}
+        <p role="status">{message}</p>
+        {printers === null && connected && <p>Loading…</p>}
+        {printers?.length === 0 && (
+          <div className="empty">
+            <h2>No printers yet</h2>
+            <p>
+              Switch on your printer and connect it to the same network as this
+              computer. Then choose “Find printers”. If it isn't found, add it
+              by its IP address.
+            </p>
+          </div>
+        )}
+        {printers !== null && (
+          <>
+            <div className="cards">
+              {printers.map((printer) => (
+                <PrinterCard
+                  key={printer.id}
+                  printer={printer}
+                  onRemoved={removed}
+                />
+              ))}
+            </div>
+            <AddPrinters saved={printers} />
+          </>
+        )}
+      </main>
+    </>
   );
 }
