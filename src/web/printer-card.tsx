@@ -134,13 +134,18 @@ function Actions({ printer, onRemoved }: PrinterCardProps): ReactElement {
   const renameButton = useRef<HTMLButtonElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
 
-  const stopRenaming = () => {
-    setRenaming(false);
-    // The form is gone, so the keyboard focus needs a new place.
-    requestAnimationFrame(() => renameButton.current?.focus());
-  };
+  const wasRenaming = useRef(false);
 
-  if (renaming) return <RenameForm printer={printer} onDone={stopRenaming} />;
+  // The form is gone, so the keyboard focus needs a new place. In an effect,
+  // because only then is the button back.
+  useEffect(() => {
+    if (wasRenaming.current && !renaming) renameButton.current?.focus();
+    wasRenaming.current = renaming;
+  }, [renaming]);
+
+  if (renaming) {
+    return <RenameForm printer={printer} onDone={() => setRenaming(false)} />;
+  }
   return (
     <div className="actions">
       <button

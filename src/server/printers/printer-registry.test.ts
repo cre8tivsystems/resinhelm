@@ -10,66 +10,20 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, test } from "@jest/globals";
-import { SimulatedPrinter } from "../../simulator/simulated-printer.ts";
-import type { FoundPrinter, PrinterProtocol } from "./driver.ts";
+import { SimulatedNetwork } from "../../simulator/simulated-network.ts";
 import { PrinterRegistry } from "./printer-registry.ts";
 import { sdcp3Protocol } from "./sdcp3.ts";
-import { Sdcp3Driver } from "./sdcp3-driver.ts";
 
 const A = "10.0.0.1";
 const B = "10.0.0.2";
-const TIMING = {
-  statusEveryMs: 50,
-  silenceLimitMs: 400,
-  retryMinMs: 20,
-  retryMaxMs: 100,
-};
-
 let folder: string;
 let registry: PrinterRegistry;
-let printers: SimulatedPrinter[];
-/** Which simulated printer has which address on the pretend network. */
-let network: Map<string, SimulatedPrinter>;
-let searches: number;
-
-/** Real drivers and simulated printers, with pretend addresses. */
-const protocol: PrinterProtocol = {
-  search: async () => {
-    searches++;
-    return [...network].map(([address, p]) => found(address, p));
-  },
-  identify: async (address) => {
-    const printer = network.get(address);
-    await sleep(10);
-    return printer === undefined ? null : found(address, printer);
-  },
-  createDriver: (address, mainboardId) =>
-    new Sdcp3Driver({
-      host: "127.0.0.1",
-      // Nothing listens on port 1.
-      port: network.get(address)?.port ?? 1,
-      mainboardId,
-      timing: TIMING,
-    }),
-};
-
-function found(address: string, printer: SimulatedPrinter): FoundPrinter {
-  const { mainboardId, name } = printer;
-  return { address, mainboardId, name, model: "Test model" };
-}
-
-async function printerAt(address: string, mainboardId: string) {
-  const printer = new SimulatedPrinter({ mainboardId, name: mainboardId });
-  await printer.start();
-  printers.push(printer);
-  network.set(address, printer);
-  return printer;
-}
+let network: SimulatedNetwork;
 
 function open(relocateEveryMs?: number): PrinterRegistry {
   registry = new PrinterRegistry({
     dataFolder: folder,
-    protocol,
+    protocol: network,
     relocateEveryMs,
   });
   registry.start();
@@ -90,21 +44,19 @@ async function until(check: () => boolean): Promise<void> {
 
 beforeEach(() => {
   folder = mkdtempSync(join(tmpdir(), "resinhelm-"));
-  printers = [];
-  network = new Map();
-  searches = 0;
+  network = new SimulatedNetwork();
   open();
 });
 
 afterEach(async () => {
   registry.stop();
-  await Promise.all(printers.map((printer) => printer.stop()));
+  await network.stop();
   rmSync(folder, { recursive: true });
 });
 
 describe("adding", () => {
   test("a printer is added by address, and connects", async () => {
-    await printerAt(A, "board-a");
+    await network.add(A, "board-a");
     const { printer, created } = await registry.add(A);
     expect(created).toBe(true);
     expect(printer).toMatchObject({ name: "board-a", address: A });
@@ -116,7 +68,7 @@ describe("adding", () => {
   test.each(["192.0.2.1", "127.0.0.1", "localhost", ""])(
     "the address %j is refused without contacting it",
     async (address) => {
-      await printerAt(address, "board-a");
+      await network.add(address, "board-a");
       await expect(registry.add(address)).rejects.toMatchObject({
         code: "address_not_allowed",
       });
@@ -125,7 +77,7 @@ describe("adding", () => {
   );
 
   test("a refused address gets no traffic from the real protocol", async () => {
-    const simulated = await printerAt(A, "board-a");
+    const simulated = await network.add(A, "board-a");
     registry.stop();
     const { port, discoveryPort } = simulated;
     registry = new PrinterRegistry({
@@ -150,7 +102,7 @@ describe("adding", () => {
   });
 
   test("the same printer twice is not a duplicate, even at the same time", async () => {
-    await printerAt(A, "board-a");
+    await network.add(A, "board-a");
     const results = await Promise.all([registry.add(A), registry.add(A)]);
     const again = await registry.add(A);
     expect(results.map(({ created }) => created).sort()).toEqual([false, true]);
@@ -159,17 +111,17 @@ describe("adding", () => {
   });
 
   test("one printer added at two addresses at the same time is saved once", async () => {
-    const simulated = await printerAt(A, "board-a");
-    network.set(B, simulated);
+    const simulated = await network.add(A, "board-a");
+    network.printers.set(B, simulated);
     await Promise.all([registry.add(A), registry.add(B), registry.discover()]);
     expect(registry.list()).toHaveLength(1);
   });
 
   test("a saved printer added at its new address moves there", async () => {
-    const printer = await printerAt(A, "board-a");
+    const printer = await network.add(A, "board-a");
     const first = await registry.add(A);
     registry.rename(first.printer.id, "Left");
-    network = new Map([[B, printer]]);
+    network.printers = new Map([[B, printer]]);
     const second = await registry.add(B);
     expect(second).toMatchObject({
       created: false,
@@ -181,7 +133,7 @@ describe("adding", () => {
 
 describe("renaming and removing", () => {
   test("a new name is trimmed and kept", async () => {
-    await printerAt(A, "board-a");
+    await network.add(A, "board-a");
     const { printer } = await registry.add(A);
     expect(registry.rename(printer.id, "  Left  ").name).toBe("Left");
     expect(registry.list()[0]?.name).toBe("Left");
@@ -195,8 +147,8 @@ describe("renaming and removing", () => {
   });
 
   test("a removed printer is disconnected, and stays gone", async () => {
-    const simulated = await printerAt(A, "board-a");
-    await printerAt(B, "board-b");
+    const simulated = await network.add(A, "board-a");
+    await network.add(B, "board-b");
     const { printer } = await registry.add(A);
     await registry.add(B);
     await until(() => states().every((state) => state === "idle"));
@@ -217,7 +169,7 @@ describe("renaming and removing", () => {
 
 describe("the saved file", () => {
   test("printers survive a restart, in one folder", async () => {
-    await printerAt(A, "board-a");
+    await network.add(A, "board-a");
     const { printer } = await registry.add(A);
     registry.rename(printer.id, "Left");
     registry.stop();
@@ -244,7 +196,7 @@ describe("the saved file", () => {
   });
 
   test("a draft left by a crash is ignored and replaced", async () => {
-    await printerAt(A, "board-a");
+    await network.add(A, "board-a");
     const { printer } = await registry.add(A);
     registry.stop();
     writeFileSync(join(folder, "printers.json.tmp"), '{"version":1,"pri');
@@ -255,12 +207,12 @@ describe("the saved file", () => {
   });
 
   test("an address that is not allowed is not contacted", async () => {
-    await printerAt(A, "board-a");
+    await network.add(A, "board-a");
     await registry.add(A);
     registry.stop();
     const file = join(folder, "printers.json");
     writeFileSync(file, readFileSync(file, "utf8").replace(A, "192.0.2.1"));
-    const simulated = await printerAt("192.0.2.1", "board-a");
+    const simulated = await network.add("192.0.2.1", "board-a");
     open();
     await sleep(100);
     expect(states()).toEqual(["offline"]);
@@ -270,9 +222,9 @@ describe("the saved file", () => {
 
 describe("discovery", () => {
   test("shows which printers are already saved", async () => {
-    await printerAt(A, "board-a");
-    await printerAt(B, "board-b");
-    await printerAt("192.0.2.1", "outside");
+    await network.add(A, "board-a");
+    await network.add(B, "board-b");
+    await network.add("192.0.2.1", "outside");
     const { printer } = await registry.add(A);
     expect(await registry.discover()).toEqual([
       { address: A, name: "board-a", model: "Test model", savedId: printer.id },
@@ -283,21 +235,21 @@ describe("discovery", () => {
   });
 
   test("an online printer stays at its address", async () => {
-    const simulated = await printerAt(A, "board-a");
+    const simulated = await network.add(A, "board-a");
     await registry.add(A);
     await until(() => states()[0] === "idle");
-    network = new Map([[B, simulated]]);
+    network.printers = new Map([[B, simulated]]);
     await registry.discover();
     expect(registry.list()[0]?.address).toBe(A);
   });
 
   test("printers that swapped addresses are found again by themselves", async () => {
-    const a = await printerAt(A, "board-a");
-    const b = await printerAt(B, "board-b");
+    const a = await network.add(A, "board-a");
+    const b = await network.add(B, "board-b");
     await registry.add(A);
     await registry.add(B);
     registry.stop();
-    network = new Map([
+    network.printers = new Map([
       [A, b],
       [B, a],
     ]);
@@ -314,20 +266,20 @@ describe("discovery", () => {
 });
 
 test("an offline printer is searched for, but not after a stop", async () => {
-  const simulated = await printerAt(A, "board-a");
+  const simulated = await network.add(A, "board-a");
   await registry.add(A);
   registry.stop();
   await simulated.stop();
   open(30);
-  await until(() => searches >= 2);
+  await until(() => network.searches >= 2);
   registry.stop();
-  const before = searches;
+  const before = network.searches;
   await sleep(200);
-  expect(searches).toBe(before);
+  expect(network.searches).toBe(before);
 });
 
 test("a stopped registry changes nothing", async () => {
-  await printerAt(A, "board-a");
+  await network.add(A, "board-a");
   const { printer } = await registry.add(A);
   registry.stop();
   expect(() => registry.rename(printer.id, "Left")).toThrow("stopping");
@@ -336,7 +288,7 @@ test("a stopped registry changes nothing", async () => {
 });
 
 test("a printer found while the service stops is not added", async () => {
-  await printerAt(A, "board-a");
+  await network.add(A, "board-a");
   const adding = registry.add(A);
   registry.stop();
   await expect(adding).rejects.toMatchObject({ code: "not_running" });
