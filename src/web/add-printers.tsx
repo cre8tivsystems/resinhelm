@@ -16,6 +16,9 @@ export function AddPrinters({ saved }: { saved: Printer[] }): ReactElement {
   const [found, setFound] = useState<Found[]>([]);
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState<Busy>(null);
+  // The state above changes only at the next render, too late to stop a second
+  // activation at the same moment.
+  const running = useRef(false);
   const [message, setMessage] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -26,7 +29,8 @@ export function AddPrinters({ saved }: { saved: Printer[] }): ReactElement {
 
   /** Runs one thing at a time, and shows how it ended. */
   const run = async (kind: Busy, action: () => Promise<string>) => {
-    if (busy !== null) return;
+    if (running.current) return;
+    running.current = true;
     setBusy(kind);
     setProblem(null);
     setMessage(kind === "searching" ? "Searching your network…" : "Adding…");
@@ -36,6 +40,7 @@ export function AddPrinters({ saved }: { saved: Printer[] }): ReactElement {
       setMessage("");
       setProblem((error as Error).message);
     } finally {
+      running.current = false;
       setBusy(null);
     }
   };

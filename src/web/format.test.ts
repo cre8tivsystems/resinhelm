@@ -2,6 +2,7 @@ import { expect, test } from "@jest/globals";
 import { formatDuration, formatPercent, formatTime } from "./format.ts";
 
 test.each([
+  [-60_000, "less than a minute"],
   [0, "less than a minute"],
   [29_000, "less than a minute"],
   [60_000, "1 min"],

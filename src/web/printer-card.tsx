@@ -108,9 +108,9 @@ function Readings({ printer }: { printer: Printer }): ReactElement {
       {used !== null && (
         <Reading name="Release film used">
           {used.toLocaleString()}
-          {limit !== null &&
-            limit > 0 &&
-            ` of ${limit.toLocaleString()} (${formatPercent(used / limit)})`}
+          {limit === null || limit === 0
+            ? " (limit unknown)"
+            : ` of ${limit.toLocaleString()} (${formatPercent(used / limit)})`}
         </Reading>
       )}
     </dl>

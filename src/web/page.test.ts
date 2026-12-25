@@ -189,6 +189,24 @@ describe("a printer", () => {
     await card("Right").getByText("Idle", { exact: true }).waitFor();
   });
 
+  test("says so when the release film limit is unknown", async () => {
+    await network.add(A, "Left");
+    await registry.add(A);
+    await page.goto(url);
+    await shown("20,372 of 60,000 (33%)");
+    const response = await fetch(`${url}/api/v1/printers`);
+    const list = await response.json();
+    list.printers[0].releaseFilm.limit = null;
+    await page.route("**/api/v1/events", (route) =>
+      route.fulfill({
+        contentType: "text/event-stream",
+        body: `event: printers\ndata: ${JSON.stringify(list)}\n\n`,
+      }),
+    );
+    await page.reload();
+    await shown("20,372 (limit unknown)");
+  });
+
   test("names are plain text, never HTML", async () => {
     const attack = "<img src=x onerror=alert(1)>";
     const printer = await network.add(A, attack);
@@ -217,6 +235,16 @@ test("without printers it explains how to add one", async () => {
   await shown("No printers found.");
 });
 
+test("activating a button twice at once does it only once", async () => {
+  await page.goto(url);
+  await button("Find printers").evaluate((element) => {
+    (element as HTMLElement).click();
+    (element as HTMLElement).click();
+  });
+  await shown("No printers found.");
+  expect(network.searches).toBe(1);
+});
+
 describe("with only a keyboard", () => {
   test("a printer is found, added, renamed and removed", async () => {
     await network.add(A, "Left");
@@ -230,6 +258,10 @@ describe("with only a keyboard", () => {
     await shown("Added Left.");
     await card("Left").waitFor();
     await untilFocused("Add a printer");
+    const outline = await page
+      .getByRole("heading", { name: "Add a printer" })
+      .evaluate((element) => getComputedStyle(element).outlineStyle);
+    expect(outline).toBe("solid");
 
     await button("Rename Left").focus();
     await page.keyboard.press("Enter");

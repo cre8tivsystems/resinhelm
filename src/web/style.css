@@ -203,11 +203,6 @@ input {
   outline-offset: 2px;
 }
 
-h1:focus,
-h2:focus {
-  outline: none;
-}
-
 .actions,
 .row {
   display: flex;
