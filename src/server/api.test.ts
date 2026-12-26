@@ -1,7 +1,9 @@
+import { once } from "node:events";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { request } from "node:http";
+import { type IncomingMessage, request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { json } from "node:stream/consumers";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, describe, expect, test } from "@jest/globals";
 import type { FastifyInstance, RouteOptions } from "fastify";
@@ -243,11 +245,21 @@ describe("refused requests", () => {
   });
 
   test("a body that is too large, or not JSON, keeps its own status", async () => {
-    const address = "x".repeat(1024 * 1024);
-    expect(await call("POST", "/printers", { address })).toMatchObject({
-      status: 413,
-      body: { code: "invalid_request" },
+    // Only announces the size. The service answers without reading the body, so
+    // sending one may end in a reset connection before the answer is read.
+    const large = request(`${url}/api/v1/printers`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Length": 2 * 1024 * 1024,
+      },
     });
+    large.flushHeaders();
+    const [answer] = (await once(large, "response")) as [IncomingMessage];
+    expect(answer.statusCode).toBe(413);
+    expect(await json(answer)).toMatchObject({ code: "invalid_request" });
+    large.destroy();
+
     const response = await fetch(`${url}/api/v1/printers`, {
       method: "POST",
       headers: { "Content-Type": "text/csv" },

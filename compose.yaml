@@ -1,0 +1,18 @@
+services:
+  resinhelm:
+    build: .
+    image: resinhelm
+    # Finding printers uses a network broadcast, which needs the host's network.
+    network_mode: host
+    restart: unless-stopped
+    # Time to disconnect from the printers before the container is ended.
+    stop_grace_period: 30s
+    environment:
+      # Set these in a file named .env. README.md explains them.
+      RESINHELM_HOST: ${RESINHELM_HOST:-}
+      RESINHELM_PORT: ${RESINHELM_PORT:-}
+    volumes:
+      - data:/data
+
+volumes:
+  data:
