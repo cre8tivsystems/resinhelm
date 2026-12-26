@@ -13,7 +13,8 @@ Requirements: `docs/PRD.md`. Hardware findings: `docs/SPIKE-001-RESULTS.md`. Set
 
 ## Printers
 
-- In the Status milestone, send printers only status (0) and attributes (1). No camera, control or file commands.
+- Send printers only status (0) and attributes (1). No control or file commands.
+- For the camera work (#14 and #4), you may also open the camera stream. UDP only: a TCP request leaves a camera slot stuck.
 - Use the simulated printer for development. Ask the user before connecting to a real one.
 
 ## Public repository

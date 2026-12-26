@@ -6,6 +6,8 @@ export interface CameraOptions {
   command?: string;
   /** Arguments placed before ffmpeg's own; used by the tests. */
   prefixArgs?: string[];
+  /** How long ffmpeg waits for the printer before it gives up. */
+  timeoutSeconds?: number;
   gapLimitMs?: number;
   slowStopMs?: number;
 }
@@ -48,7 +50,7 @@ export class Camera extends EventEmitter {
         // UDP only. A Saturn 4 Ultra 16K (V1.5.9) refuses TCP, and each refused
         // attempt left a camera slot stuck until the printer was restarted.
         "-rtsp_transport", "udp",
-        "-timeout", "15000000", // microseconds
+        "-timeout", String((o.timeoutSeconds ?? 15) * 1_000_000), // microseconds
         "-i", o.url,
         "-map", "0:v:0", "-c", "copy",
         // One line of text per frame, without decoding. ffmpeg's own progress
