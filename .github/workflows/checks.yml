@@ -57,5 +57,13 @@ jobs:
         run: |
           docker compose stop
           test "$(docker compose ps --all --format '{{.ExitCode}}')" = 0
+      - name: The Compose file for Docker Desktop works too
+        env:
+          COMPOSE_FILE: compose.desktop.yaml
+        run: |
+          echo "a password for this check" | docker compose run --rm --no-TTY resinhelm npm run password
+          docker compose up --detach --force-recreate
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:4780/api/v1/health
+          docker compose port resinhelm 4780 | grep "^127.0.0.1:4780$"
       - if: always()
         run: docker compose logs

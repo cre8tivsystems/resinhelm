@@ -1,0 +1,18 @@
+# For Docker Desktop on Windows and macOS. README.md explains how to use it.
+services:
+  resinhelm:
+    extends:
+      file: compose.yaml
+      service: resinhelm
+    # Docker Desktop runs containers in a virtual machine, so sharing the
+    # "host" network would not reach this computer. The port is published instead.
+    network_mode: bridge
+    ports:
+      - "${RESINHELM_HOST:-127.0.0.1}:${RESINHELM_PORT:-4780}:4780"
+    environment:
+      # Inside the container. The line above decides who can connect.
+      RESINHELM_HOST: 0.0.0.0
+      RESINHELM_PORT: 4780
+
+volumes:
+  data:
