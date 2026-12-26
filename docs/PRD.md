@@ -119,8 +119,8 @@ Most of these came from other projects' published notes and code, mainly from on
 | Behaviour | Checked | What it means for us |
 |---|---|---|
 | At most two camera streams are allowed | Reported limit is 2; two at once worked | One shared stream per printer |
-| A viewer that leaves without saying goodbye keeps its slot | Yes, after a network drop and after a crash of ffmpeg. A power cycle cleared it. See the [camera slot tests](CAMERA-SLOT-RESULTS.md) | Clean shutdown is a release requirement. After a reconnect, compare the printer's count with our own and warn about a leaked slot |
-| A camera session survives a network drop if the viewer keeps waiting | Yes, for 8 minutes 39 seconds | Give ffmpeg a long timeout, so that it can still close its session properly |
+| A viewer that leaves without saying goodbye keeps its slot | Yes, after a network drop and after ending ffmpeg by force. A power cycle cleared it. See the [camera slot tests](CAMERA-SLOT-RESULTS.md) | Clean shutdown is a release requirement. After a reconnect, compare the printer's count with our own and warn about a leaked slot |
+| A camera session survives a network drop if the viewer keeps waiting | Yes, for 8 minutes 39 seconds | Give ffmpeg a timeout of 15 minutes, so that it can still close its session properly |
 | The camera refuses TCP, and each attempt leaks a slot | Yes. A power cycle cleared it | Use UDP only |
 | The camera stream's timestamps run about 11 times too fast | Yes | Use arrival time or frame counts |
 | Opening the camera in the first few layers can jam it | Not tested. Opening at layer 3 worked | Wait until layer 3 |

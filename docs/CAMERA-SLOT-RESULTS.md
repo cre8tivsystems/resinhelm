@@ -15,16 +15,16 @@
 ## Answers
 
 1. **Does a power cycle clear a slot leaked by a network drop?** Yes.
-2. **Does the slot ever clear by itself?** Not within 8 hours 54 minutes. The slot left by ending ffmpeg by force was still in use then, in all 55 readings, one about every 10 minutes. The printer ran two prints in that time. Treat a stuck slot as stuck until a power cycle.
+2. **Does the slot ever clear by itself?** Not within 8 hours 54 minutes. The slot left by ending ffmpeg by force was still in use then, in all 55 readings, one about every 10 minutes. The printer ran two prints in that time. Treat a stuck slot as stuck until a power cycle. **This is not final:** the check goes on for up to 22 hours, and this answer will be updated if the slot clears.
 3. **Does a longer ffmpeg timeout let one viewer survive a two-minute drop and still release its slot?** Yes, both times. The printer kept sending, and the picture came back in the same session.
 4. **Does the printer accept a TEARDOWN for the old session?** Not tested, because the longer timeout works.
 
 ## What this means for the camera
 
-1. **Give ffmpeg a long timeout.** 15 seconds causes the leak. 15 minutes worked.
+1. **Give ffmpeg a timeout of 15 minutes (900 seconds).** 15 seconds causes the leak. 5 minutes survived a drop of 1 minute 44 seconds, and 15 minutes survived one of 8 minutes 39 seconds. We didn't look for the shortest timeout that works, and tested no longer drop.
 2. **Tell viewers that the picture is waiting,** because ffmpeg says nothing during a drop.
 3. **Restart ffmpeg when the printer has restarted.** Its old session is gone then, and it would wait for the whole timeout. A slot count of 0 while our stream is open shows this. This is a conclusion, not something we tested.
-4. **Always close ffmpeg by asking it to quit.** Ending it by force leaks a slot, so a crash of ffmpeg or of ResinHelm does too.
+4. **Always close ffmpeg by asking it to quit.** Ending it by force leaks a slot. A crash of ffmpeg or of ResinHelm should do the same, but we didn't test one.
 5. **Compare the printer's count with our own.** Some leaks can't be prevented: a crash, a power cut to the server, a drop longer than the timeout, or stopping ResinHelm during a drop. Show the user that a slot is stuck and that a power cycle clears it.
 
 ## Limits

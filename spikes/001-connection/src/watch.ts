@@ -47,7 +47,7 @@ if (!["print", "now", "off"].includes(values.camera)) fail("--camera must be pri
 const seconds = values.seconds === undefined ? undefined : Number(values.seconds);
 if (seconds !== undefined && !(seconds > 0)) fail("--seconds must be a positive number.");
 const timeoutSeconds = Number(values["camera-timeout"]);
-if (!(timeoutSeconds > 0)) fail("--camera-timeout must be a positive number.");
+if (!(Number.isFinite(timeoutSeconds) && timeoutSeconds > 0)) fail("--camera-timeout must be a positive number.");
 if (values.camera !== "off" && spawnSync("ffmpeg", ["-version"]).status !== 0) {
   fail("ffmpeg was not found. Install it, or use --camera off.");
 }
