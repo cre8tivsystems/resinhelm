@@ -44,7 +44,7 @@ docker compose up -d
 
 This builds the image and starts ResinHelm, also after a reboot. `docker compose logs` shows what it is doing, and `docker compose down` stops it.
 
-Docker Desktop is not tested. Its containers don't share the computer's network by default, so ResinHelm would not find your printers.
+Docker Desktop is not recommended. Its containers don't share the computer's network by default. In our test on Windows, adding a printer by IP address worked, but the search found nothing and the page did not open.
 
 ## Add your printers
 
