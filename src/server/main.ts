@@ -1,9 +1,20 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
+import {
+  SIMULATED_CAMERA_PORT,
+  SIMULATED_FFMPEG,
+} from "../simulator/simulated-camera.ts";
 import { Access } from "./access/access.ts";
 import { buildApp } from "./app.ts";
-import { HOST, readDataFolder, readHost, readPort } from "./config.ts";
+import { Cameras } from "./camera/cameras.ts";
+import {
+  HOST,
+  readCameraPorts,
+  readDataFolder,
+  readHost,
+  readPort,
+} from "./config.ts";
 import { PrinterRegistry } from "./printers/printer-registry.ts";
 import { sdcp3Protocol } from "./printers/sdcp3.ts";
 
@@ -16,11 +27,20 @@ const simulatorOnly = process.env.RESINHELM_SIMULATOR === "1";
 const registry = simulatorOnly
   ? new PrinterRegistry({
       dataFolder: join(dataFolder, "simulator"),
-      protocol: sdcp3Protocol({ routes: [{ from: HOST, to: HOST }] }),
+      protocol: sdcp3Protocol({
+        routes: [{ from: HOST, to: HOST }],
+        cameraPort: SIMULATED_CAMERA_PORT,
+      }),
       isAllowed: (address) => address === HOST,
     })
   : new PrinterRegistry({ dataFolder, protocol: sdcp3Protocol() });
-const app = buildApp({ registry, access, logger: true });
+const cameras = new Cameras({
+  registry,
+  command: simulatorOnly ? SIMULATED_FFMPEG : undefined,
+  ports: readCameraPorts(process.env.RESINHELM_CAMERA_PORTS),
+  log: (message) => app.log.warn(message),
+});
+const app = buildApp({ registry, cameras, access, logger: true });
 // Registered here, not in buildApp: Jest can't load this plugin on Node 22.
 app.register(async (files) => {
   // The login form is part of these files, and they hold nothing private.
@@ -33,6 +53,7 @@ app.register(async (files) => {
 });
 app.addHook("onClose", async () => registry.stop());
 registry.start();
+void cameras.check();
 
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => void app.close());

@@ -1,4 +1,4 @@
-FROM node:24-slim AS web
+FROM node:24-alpine AS web
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -6,8 +6,10 @@ COPY vite.config.ts ./
 COPY src ./src
 RUN npm run build
 
-FROM node:24-slim
+FROM node:24-alpine
 ENV NODE_ENV=production RESINHELM_DATA=/data
+# Reads the cameras.
+RUN apk add --no-cache ffmpeg
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev && npm cache clean --force

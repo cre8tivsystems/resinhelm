@@ -9,10 +9,13 @@ services:
     network_mode: bridge
     ports:
       - "${RESINHELM_HOST:-127.0.0.1}:${RESINHELM_PORT:-4780}:4780"
+      # Printers send their pictures here. Each open camera needs two ports.
+      - "14780-14799:14780-14799/udp"
     environment:
       # Inside the container. The line above decides who can connect.
       RESINHELM_HOST: 0.0.0.0
       RESINHELM_PORT: 4780
+      RESINHELM_CAMERA_PORTS: 14780-14799
 
 volumes:
   data:
