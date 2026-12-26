@@ -67,7 +67,7 @@ Then open http://127.0.0.1:4780 and log in. Only your own computer can connect, 
 What is different from the other ways:
 
 - **The search doesn't find printers.** Add each one by its IP address, which the printer shows in its network settings.
-- **ResinHelm can't find a printer again after its IP address changes.** Give the printer a fixed address in your router, often called a DHCP reservation.
+- **ResinHelm doesn't notice when a printer's IP address changes.** Elsewhere it searches for the printer and finds it again. Here, give the printer a fixed address in your router, often called a DHCP reservation. If the address did change, add the printer again at the new one. It keeps its name.
 - **ResinHelm runs only while Docker Desktop does.** To have it after a reboot, let Docker Desktop start when you sign in.
 
 This was tested on Windows with a real printer. On macOS nobody has tried it yet.
@@ -123,7 +123,7 @@ Another proxy must pass on the original `Host` header, otherwise ResinHelm takes
 | Variable | Meaning | Default |
 |---|---|---|
 | `RESINHELM_HOST` | Address to listen on | `127.0.0.1`, this computer only |
-| `RESINHELM_PORT` | Port to listen on | `4780` |
+| `RESINHELM_PORT` | Port to listen on. If you change it, use it instead of `4780` in the addresses in this guide | `4780` |
 | `RESINHELM_DATA` | Folder for everything ResinHelm saves. With Docker, always the `data` volume | `data` in this folder |
 
 The data folder contains printer IDs and addresses, and hashes of the password and API tokens. Don't share it.
