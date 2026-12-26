@@ -41,6 +41,7 @@
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
     "check": "npm run typecheck && npm run lint && npm test",
     "openapi": "node src/server/write-openapi.ts",
+    "password": "node src/server/set-password.ts",
     "simulator": "node src/simulator/main.ts"
   }
 }

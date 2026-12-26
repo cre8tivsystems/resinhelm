@@ -1,6 +1,7 @@
+import { isIPv4 } from "node:net";
 import { fileURLToPath } from "node:url";
 
-/** Only this computer can connect. Network access waits for login (issue #6). */
+/** This computer. Unless RESINHELM_HOST is set, only it can connect. */
 export const HOST = "127.0.0.1";
 
 export const DEFAULT_PORT = 4780;
@@ -18,4 +19,23 @@ export function readPort(value: string | undefined): number {
     throw new Error("RESINHELM_PORT must be a whole number from 1 to 65535");
   }
   return port;
+}
+
+/**
+ * Reads the address to listen on from RESINHELM_HOST. Refuses every address
+ * that other computers may reach while no password is set.
+ */
+export function readHost(
+  value: string | undefined,
+  hasPassword: boolean,
+): string {
+  const host = value || HOST;
+  const isLocal =
+    host === "localhost" ||
+    host === "::1" ||
+    (isIPv4(host) && host.startsWith("127."));
+  if (isLocal || hasPassword) return host;
+  throw new Error(
+    `Set a password before listening on ${host}, because other computers could connect. Run: npm run password`,
+  );
 }

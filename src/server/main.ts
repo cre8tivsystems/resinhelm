@@ -1,12 +1,15 @@
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import fastifyStatic from "@fastify/static";
+import { Access } from "./access/access.ts";
 import { buildApp } from "./app.ts";
-import { HOST, readDataFolder, readPort } from "./config.ts";
+import { HOST, readDataFolder, readHost, readPort } from "./config.ts";
 import { PrinterRegistry } from "./printers/printer-registry.ts";
 import { sdcp3Protocol } from "./printers/sdcp3.ts";
 
 const dataFolder = readDataFolder(process.env.RESINHELM_DATA);
+const access = new Access(dataFolder);
+const host = readHost(process.env.RESINHELM_HOST, access.loginRequired);
 // For development: contacts only a simulated printer on this computer, and
 // keeps its own list, so that no real printer is reached by accident.
 const simulatorOnly = process.env.RESINHELM_SIMULATOR === "1";
@@ -17,10 +20,16 @@ const registry = simulatorOnly
       isAllowed: (address) => address === HOST,
     })
   : new PrinterRegistry({ dataFolder, protocol: sdcp3Protocol() });
-const app = buildApp({ registry, logger: true });
+const app = buildApp({ registry, access, logger: true });
 // Registered here, not in buildApp: Jest can't load this plugin on Node 22.
-app.register(fastifyStatic, {
-  root: fileURLToPath(new URL("../../dist/web", import.meta.url)),
+app.register(async (files) => {
+  // The login form is part of these files, and they hold nothing private.
+  files.addHook("onRoute", (route) => {
+    route.config = { ...route.config, open: true };
+  });
+  files.register(fastifyStatic, {
+    root: fileURLToPath(new URL("../../dist/web", import.meta.url)),
+  });
 });
 app.addHook("onClose", async () => registry.stop());
 registry.start();
@@ -29,4 +38,4 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => void app.close());
 }
 
-await app.listen({ host: HOST, port: readPort(process.env.RESINHELM_PORT) });
+await app.listen({ host, port: readPort(process.env.RESINHELM_PORT) });

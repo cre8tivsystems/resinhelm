@@ -84,6 +84,9 @@ Rules:
 | DELETE | `/api/v1/printers/{id}/files/{fileId}` | Delete |
 | POST | `/api/v1/printers/{id}/pause`, `/resume`, `/stop` | Control |
 | GET | `/api/v1/events` | Live updates |
+| GET, POST, DELETE | `/api/v1/session` | Check the login, log in, log out |
+| GET, POST | `/api/v1/tokens` | List, create API tokens |
+| DELETE | `/api/v1/tokens/{id}` | Revoke an API token |
 | GET | `/api/v1/health` | Service health |
 
 The API is described in an OpenAPI file in the repo: [`openapi.json`](openapi.json). Breaking changes need a new version prefix.
@@ -98,7 +101,7 @@ The printers accept commands from anyone on the network without a login, so the 
 
 - By default, listen only on the local computer. Login is optional in this mode.
 - Refuse to listen on the network until a password is set. No default password.
-- Require authentication on every route and live connection except login and health.
+- Require authentication on every route and live connection except login and health. The page's own files are open too, because the login form is one of them.
 - Offer revocable API tokens for other software.
 - Check the request origin so that other websites open in the user's browser can't send commands.
 - Do not offer a pass-through for raw printer commands.

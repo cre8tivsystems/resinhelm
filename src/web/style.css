@@ -32,6 +32,13 @@ main {
   padding: 0 1rem;
 }
 
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 main {
   padding-bottom: 3rem;
 }
@@ -50,7 +57,8 @@ h1,
 h2,
 p,
 dd,
-li {
+li,
+label {
   /* File and printer names can be long, without any space. */
   overflow-wrap: anywhere;
 }
@@ -81,7 +89,7 @@ p:empty {
 }
 
 .card,
-.add,
+.panel,
 .empty {
   padding: 1rem;
   border: 1px solid var(--line);
@@ -222,32 +230,33 @@ form .actions {
   margin-top: 0.5rem;
 }
 
-.add,
+.panel,
 .empty {
   max-width: 36rem;
   margin-top: 1rem;
 }
 
-.add > button {
+.panel > button {
   margin: 0.75rem 0;
 }
 
-.add form {
+.panel form,
+.created {
   margin-top: 0.75rem;
 }
 
-.add label,
+.panel label,
 .card label {
   font-weight: 600;
 }
 
-.add ul {
+.panel ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.add li {
+.panel li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -256,8 +265,8 @@ form .actions {
   border-bottom: 1px solid var(--line);
 }
 
-.add li strong,
-.add li strong + .quiet {
+.panel li strong,
+.panel li strong + .quiet {
   display: block;
 }
 

@@ -78,7 +78,7 @@ export function AddPrinters({ saved }: { saved: Printer[] }): ReactElement {
   };
 
   return (
-    <section className="add" aria-labelledby={headingId}>
+    <section className="panel" aria-labelledby={headingId}>
       <h2 id={headingId} ref={heading} tabIndex={-1}>
         Add a printer
       </h2>

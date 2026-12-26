@@ -1,11 +1,13 @@
 import { type ReactElement, useRef, useState } from "react";
 import { AddPrinters } from "./add-printers.tsx";
+import { ApiTokens } from "./api-tokens.tsx";
+import { LogIn } from "./log-in.tsx";
 import { PrinterCard } from "./printer-card.tsx";
-import { useLivePrinters } from "./service.ts";
+import { logOut, useLivePrinters } from "./service.ts";
 
 /** The whole page. */
 export function App(): ReactElement {
-  const { printers, connected } = useLivePrinters();
+  const { printers, connected, login, restart } = useLivePrinters();
   const [message, setMessage] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -15,12 +17,34 @@ export function App(): ReactElement {
     heading.current?.focus();
   };
 
+  const loggedIn = () => {
+    setMessage("");
+    restart();
+    // The form is about to go, so the focus needs a new place.
+    heading.current?.focus();
+  };
+
+  const leave = async () => {
+    try {
+      await logOut();
+      setMessage("Logged out.");
+      restart();
+    } catch (error) {
+      setMessage((error as Error).message);
+    }
+  };
+
   return (
     <>
       <header className="top">
         <h1 ref={heading} tabIndex={-1}>
           ResinHelm
         </h1>
+        {login === "done" && (
+          <button type="button" onClick={leave}>
+            Log out
+          </button>
+        )}
       </header>
       <main>
         {!connected && (
@@ -30,7 +54,10 @@ export function App(): ReactElement {
           </p>
         )}
         <p role="status">{message}</p>
-        {printers === null && connected && <p>Loading…</p>}
+        {login === "needed" && <LogIn onDone={loggedIn} />}
+        {printers === null && connected && login !== "needed" && (
+          <p>Loading…</p>
+        )}
         {printers?.length === 0 && (
           <div className="empty">
             <h2>No printers yet</h2>
@@ -53,6 +80,7 @@ export function App(): ReactElement {
               ))}
             </div>
             <AddPrinters saved={printers} />
+            {login === "done" && <ApiTokens />}
           </>
         )}
       </main>
