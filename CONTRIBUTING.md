@@ -10,7 +10,7 @@ You need Git, Node.js 22.18 or newer, and Chrome or Edge. The tests open the web
 | Start the service | `npm start`     |
 | Run all checks    | `npm run check` |
 
-`npm start` builds the web page, then serves it at http://127.0.0.1:4780. Only your own computer can connect, unless you [set it up for your network](#password-and-network-use). Set `RESINHELM_PORT` to use another port.
+`npm start` builds the web page, then serves it at http://127.0.0.1:4780. Only your own computer can connect, unless you [set it up for your network](README.md#use-it-from-other-computers). Set `RESINHELM_PORT` to use another port.
 
 `npm run check` runs type checking, linting, the web build and the tests. The same command runs on every pull request, on Linux and Windows. `npm run format` fixes formatting.
 
@@ -22,25 +22,9 @@ While you work on the page, run `npm run dev` in one terminal and `npm run dev:w
 
 To use the service with it, set `RESINHELM_SIMULATOR=1` before `npm start`. The service then contacts only this computer, never a real printer, and keeps a separate list of printers.
 
-## Password and network use
+## Docker image
 
-Without a password, only this computer can connect, and nobody needs to log in. To use the service from other computers:
-
-1. Run `npm run password`, and type a password of at least 12 characters. It is saved as a hash.
-2. Set `RESINHELM_HOST` to the address to listen on, for example `0.0.0.0` for every network. The service refuses to start with such an address while no password is set.
-3. Start or restart the service.
-
-With a password, everything except the login itself and the health check needs a login, on this computer too. A login lasts 14 days, or until the service restarts. After 10 wrong passwords within a minute, an address has to wait.
-
-If you forget the password, run the command again and restart. API tokens keep working after that, so revoke the ones you no longer want.
-
-Other software uses an API token, which you create on the page after logging in. It sends the token with every request:
-
-```
-Authorization: Bearer resinhelm_...
-```
-
-The service itself uses plain HTTP, so others on the same network could read the password and tokens. For HTTPS, put a reverse proxy in front of it. The proxy must pass on the original `Host` header, otherwise the service takes its own page for another website. Requests without an `Origin` header, which most other software sends, skip that check. Only the login or token protects those, so the proxy must not add either by itself. Don't make the service reachable from the internet.
+`docker compose up --build` builds the image from your files and starts it. The checks do the same on every pull request, on Linux. `.dockerignore` lists the files that the image may contain, so add a new one there if the service needs it.
 
 ## API
 

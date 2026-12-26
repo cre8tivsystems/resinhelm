@@ -1,0 +1,6 @@
+# Only what the image needs, so that saved printers and passwords stay out.
+*
+!package.json
+!package-lock.json
+!vite.config.ts
+!src

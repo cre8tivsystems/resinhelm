@@ -29,3 +29,33 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: docker compose up --build --detach
+      - name: The service answers
+        run: curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:4780/api/v1/health
+      - name: The page is in the image
+        run: curl --fail --silent --show-error http://127.0.0.1:4780/ | grep "<title>"
+      - name: It refuses the network without a password
+        run: |
+          if docker compose run --rm --env RESINHELM_HOST=0.0.0.0 --env RESINHELM_PORT=4781 resinhelm > refused.txt 2>&1; then exit 1; fi
+          grep "Set a password before listening" refused.txt
+      - name: It accepts the network with a password
+        run: |
+          echo "a password for this check" | docker compose run --rm --no-TTY resinhelm npm run password
+          RESINHELM_HOST=0.0.0.0 docker compose up --detach --force-recreate
+          curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused "http://$(hostname -I | cut -d ' ' -f 1):4780/api/v1/health"
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:4780/api/v1/printers)" = 401
+      - name: It stops by itself, without being ended by force
+        run: |
+          docker compose stop
+          test "$(docker compose ps --all --format '{{.ExitCode}}')" = 0
+      - if: always()
+        run: docker compose logs
