@@ -34,6 +34,8 @@ npm ci; npm start
 
 This installs what ResinHelm needs in its own folder and starts it. Press Ctrl+C to stop. Next time, `npm start` is enough.
 
+On Windows, use PowerShell. The old Command Prompt (`cmd`) doesn't understand the `;`, so there you run `npm ci` first and then `npm start`.
+
 ### With Docker on Linux
 
 You need Docker Engine with the Compose plugin.
@@ -64,7 +66,9 @@ Until you set a password, only the computer that runs ResinHelm can open it.
    - Without Docker, on Windows (PowerShell): `$env:RESINHELM_HOST = "0.0.0.0"`
    - Without Docker, on Linux or macOS: `export RESINHELM_HOST=0.0.0.0`
    - With Docker: put the line `RESINHELM_HOST=0.0.0.0` in a file named `.env`, next to `compose.yaml`
-3. Start ResinHelm again, in the same terminal: `npm start`, or `docker compose up -d --force-recreate`.
+3. Start ResinHelm again, so that the new password and address take effect:
+   - Without Docker: `npm start`, in the same terminal
+   - With Docker: `docker compose up -d --force-recreate`
 4. On the other computer, open `http://`, the address of the computer that runs ResinHelm, and `:4780`. You may have to allow the port in its firewall.
 
 From then on you also need the password on the computer itself. A login lasts 14 days, or until ResinHelm restarts. After 10 wrong passwords within a minute, an address has to wait.
@@ -73,9 +77,9 @@ If you forget the password, set a new one the same way and restart. API tokens k
 
 ### HTTPS
 
-ResinHelm uses plain HTTP, so others on the same network could read the password and tokens. For HTTPS, put a reverse proxy in front of it and leave `RESINHELM_HOST` unset, so that only the proxy can connect. You still need to set a password.
+ResinHelm uses plain HTTP, so others on the same network could read the password and tokens. For HTTPS, put a reverse proxy on the same computer in front of it. Leave `RESINHELM_HOST` unset, and don't set it to `0.0.0.0`, so that other computers can connect only through the proxy. You still need to set a password.
 
-For example, with [Caddy](https://caddyserver.com) on the same computer and a name that your network knows:
+For example, with [Caddy](https://caddyserver.com) and a name that your network knows:
 
 ```
 resinhelm.example.com {
