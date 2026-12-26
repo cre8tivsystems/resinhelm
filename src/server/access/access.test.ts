@@ -19,6 +19,7 @@ import {
 import type { FastifyInstance, RouteOptions } from "fastify";
 import { SimulatedNetwork } from "../../simulator/simulated-network.ts";
 import { buildApp } from "../app.ts";
+import { Cameras } from "../camera/cameras.ts";
 import { PrinterRegistry } from "../printers/printer-registry.ts";
 import { Access, SESSION_MS } from "./access.ts";
 import { isPassword, loadPassword, savePassword } from "./password.ts";
@@ -41,7 +42,12 @@ async function start(): Promise<void> {
   await app?.close();
   access = new Access(folder);
   routes = [];
-  app = buildApp({ registry, access, onRoute: (route) => routes.push(route) });
+  app = buildApp({
+    registry,
+    cameras: new Cameras({ registry }),
+    access,
+    onRoute: (route) => routes.push(route),
+  });
   url = await app.listen({ host: "127.0.0.1", port: 0 });
 }
 

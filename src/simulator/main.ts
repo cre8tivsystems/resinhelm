@@ -1,6 +1,11 @@
+import { SIMULATED_CAMERA_PORT } from "./simulated-camera.ts";
 import { SimulatedPrinter } from "./simulated-printer.ts";
 
-const printer = new SimulatedPrinter({ port: 3030, discoveryPort: 3000 });
+const printer = new SimulatedPrinter({
+  port: 3030,
+  discoveryPort: 3000,
+  cameraPort: SIMULATED_CAMERA_PORT,
+});
 
 const SCENES: Record<string, () => Promise<void> | void> = {
   print: () => printer.playPrint(),

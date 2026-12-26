@@ -167,6 +167,11 @@ export class PrinterRegistry {
     return this.view(this.replace({ ...printer, name: cleaned }));
   }
 
+  /** Asks a printer for all its values now. */
+  refresh(id: string): void {
+    this.drivers.get(id)?.refresh();
+  }
+
   remove(id: string): void {
     this.requireRunning();
     this.find(id);

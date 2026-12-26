@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "@jest/globals";
-import { DEFAULT_PORT, readHost, readPort } from "./config.ts";
+import { DEFAULT_PORT, readCameraPorts, readHost, readPort } from "./config.ts";
 
 describe("port setting", () => {
   test("uses the default when it is not set", () => {
@@ -22,6 +22,24 @@ describe("port setting", () => {
   test.each(["0", "65536", "80.5", "abc"])("refuses %s", (value) => {
     expect(() => readPort(value)).toThrow("RESINHELM_PORT");
   });
+});
+
+describe("camera ports setting", () => {
+  test("accepts a range, or nothing", () => {
+    expect(readCameraPorts("14780-14799")).toEqual({
+      first: 14780,
+      last: 14799,
+    });
+    expect(readCameraPorts(undefined)).toBeNull();
+    expect(readCameraPorts("")).toBeNull();
+  });
+
+  test.each(["14780", "0-10", "20-10", "10-10", "10-65536", "a-b", "1-2-3"])(
+    "refuses %s",
+    (value) => {
+      expect(() => readCameraPorts(value)).toThrow("RESINHELM_CAMERA_PORTS");
+    },
+  );
 });
 
 describe("host setting", () => {

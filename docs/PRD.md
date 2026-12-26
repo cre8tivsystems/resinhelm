@@ -79,7 +79,7 @@ Rules:
 | POST | `/api/v1/printers` | Add by IP address |
 | PATCH, DELETE | `/api/v1/printers/{id}` | Rename, remove |
 | POST | `/api/v1/discovery` | Search the network |
-| GET | `/api/v1/printers/{id}/camera` | Shared live stream |
+| GET | `/api/v1/printers/{id}/camera` | Shared live stream, as JPEG pictures |
 | GET, POST | `/api/v1/printers/{id}/files` | List, upload |
 | DELETE | `/api/v1/printers/{id}/files/{fileId}` | Delete |
 | POST | `/api/v1/printers/{id}/pause`, `/resume`, `/stop` | Control |

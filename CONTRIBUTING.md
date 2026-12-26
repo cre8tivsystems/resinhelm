@@ -22,6 +22,8 @@ While you work on the page, run `npm run dev` in one terminal and `npm run dev:w
 
 To use the service with it, set `RESINHELM_SIMULATOR=1` before `npm start`. The service then contacts only this computer, never a real printer, and keeps a separate list of printers.
 
+The simulated printer has a camera with test pictures. It doesn't need ffmpeg: `src/simulator/fake-ffmpeg.ts` takes its place, also in the tests.
+
 ## Docker image
 
 `docker compose up --build` builds the image from your files and starts it. The checks do the same on every pull request, on Linux. `.dockerignore` lists the files that the image may contain, so add a new one there if the service needs it.
@@ -37,6 +39,7 @@ Saved printers go in `data`, which git ignores. Set `RESINHELM_DATA` to use anot
 ## Layout
 
 - `src/server`: the service. Everything specific to SDCP 3 stays in `src/server/printers/sdcp3*`, behind the interface in `driver.ts`
+- `src/server/camera`: opens each camera once with ffmpeg, and shares the pictures
 - `src/simulator`: the simulated printer
 - `src/web`: the web page. It uses only the public API
 - `src/shared`: API types used by both

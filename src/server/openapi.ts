@@ -2,6 +2,7 @@ import type { RouteOptions } from "fastify";
 import { Access } from "./access/access.ts";
 import { SESSION_COOKIE } from "./access/access-routes.ts";
 import { buildApp } from "./app.ts";
+import { Cameras } from "./camera/cameras.ts";
 import { PrinterRegistry } from "./printers/printer-registry.ts";
 import { sdcp3Protocol } from "./printers/sdcp3.ts";
 
@@ -15,7 +16,7 @@ const RESPONSES: Record<string, string> = {
   401: "Log in first, or the password or token is wrong",
   403: "The request came from another website, or used a token where only a login is accepted",
   404: "There is no such printer or token",
-  409: "No password is set",
+  409: "Not possible in the current state",
   "4xx": "The request is not valid in another way",
   422: "No printer answered",
   429: "Too many attempts",
@@ -26,12 +27,14 @@ const RESPONSES: Record<string, string> = {
 /** Describes the API from the routes that the service really has. */
 export async function buildOpenApi(): Promise<Json> {
   const routes: RouteOptions[] = [];
+  // Never started, so it reads no files and contacts no printers.
+  const registry = new PrinterRegistry({
+    dataFolder: "",
+    protocol: sdcp3Protocol(),
+  });
   const app = buildApp({
-    // Never started, so it reads no files and contacts no printers.
-    registry: new PrinterRegistry({
-      dataFolder: "",
-      protocol: sdcp3Protocol(),
-    }),
+    registry,
+    cameras: new Cameras({ registry }),
     access: new Access(""),
     onRoute: (route) => routes.push(route),
   });

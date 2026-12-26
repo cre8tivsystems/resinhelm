@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 import { type WebSocket, WebSocketServer } from "ws";
+import { SimulatedCamera } from "./simulated-camera.ts";
 
 /** SDCP codes the simulator plays. The driver keeps its own list. */
 const IDLE = 0;
@@ -15,6 +16,8 @@ export interface SimulatorOptions {
   port?: number;
   /** For discovery requests. 0 picks a free port. */
   discoveryPort?: number;
+  /** 0 picks a free port. */
+  cameraPort?: number;
   mainboardId?: string;
   name?: string;
 }
@@ -68,6 +71,7 @@ export class SimulatedPrinter {
   answering = true;
   readonly mainboardId: string;
   readonly name: string;
+  readonly camera: SimulatedCamera;
   private readonly statusSample = readSample("status-0-0");
   private readonly attributesSample = readSample("attributes");
   private status: SimulatedStatus = AT_REST;
@@ -80,6 +84,9 @@ export class SimulatedPrinter {
     this.discoveryPort = options.discoveryPort ?? 0;
     this.mainboardId = options.mainboardId ?? "0000000000000000";
     this.name = options.name ?? "Simulated printer";
+    this.camera = new SimulatedCamera(options.cameraPort ?? 0, () =>
+      this.sendAttributes(),
+    );
   }
 
   /** How many connections are open now. */
@@ -101,6 +108,7 @@ export class SimulatedPrinter {
       client.on("message", (data) => this.answer(client, String(data)));
     });
     await this.startDiscovery();
+    await this.camera.start();
   }
 
   /** Switches the printer off, dropping every connection. */
@@ -114,12 +122,18 @@ export class SimulatedPrinter {
     server.close();
     for (const client of server.clients) client.terminate();
     await closed;
+    await this.camera.stop();
   }
 
   /** Changes the status and tells every client, as a real printer does. */
   set(changes: Partial<SimulatedStatus>): void {
     this.status = { ...this.status, ...changes };
     this.sendToAll(JSON.stringify(this.statusMessage()));
+  }
+
+  /** Tells every client how many camera slots are in use, among other things. */
+  sendAttributes(): void {
+    this.sendToAll(JSON.stringify(this.attributesMessage()));
   }
 
   /** Sends any text to every client. */
@@ -254,6 +268,8 @@ export class SimulatedPrinter {
         ...this.attributesSample.Attributes,
         Name: this.name,
         MainboardID: this.mainboardId,
+        NumberOfVideoStreamConnected: this.camera.used,
+        MaximumVideoStreamAllowed: this.camera.limit,
       },
       ...this.envelope("attributes"),
     };

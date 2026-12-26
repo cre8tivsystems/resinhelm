@@ -13,6 +13,7 @@ import { type Printer, PrinterList } from "../shared/api.ts";
 import { SimulatedPrinter } from "../simulator/simulated-printer.ts";
 import { Access } from "./access/access.ts";
 import { buildApp } from "./app.ts";
+import { Cameras } from "./camera/cameras.ts";
 import { HOST } from "./config.ts";
 import { buildOpenApi, openApiText } from "./openapi.ts";
 import { PrinterRegistry } from "./printers/printer-registry.ts";
@@ -43,7 +44,12 @@ beforeEach(async () => {
   registry.start();
   routes = [];
   const access = new Access(folder);
-  app = buildApp({ registry, access, onRoute: (route) => routes.push(route) });
+  app = buildApp({
+    registry,
+    cameras: new Cameras({ registry }),
+    access,
+    onRoute: (route) => routes.push(route),
+  });
   url = await app.listen({ host: HOST, port: 0 });
 });
 

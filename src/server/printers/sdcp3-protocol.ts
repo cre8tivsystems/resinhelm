@@ -41,6 +41,9 @@ type StatusUpdate = Pick<
 
 type AttributesUpdate = Pick<PrinterSnapshot, "name" | "model" | "firmware"> & {
   releaseFilmLimit: number | null;
+  hasCamera: boolean;
+  cameraStreamsUsed: number | null;
+  cameraStreamLimit: number | null;
 };
 
 export type Message =
@@ -72,6 +75,11 @@ export function parseMessage(text: string): Message {
         model: nonEmpty(attributes.MachineName),
         firmware: nonEmpty(attributes.FirmwareVersion),
         releaseFilmLimit: count(attributes.ReleaseFilmMax),
+        hasCamera:
+          Array.isArray(attributes.Capabilities) &&
+          attributes.Capabilities.includes("VIDEO_STREAM"),
+        cameraStreamsUsed: count(attributes.NumberOfVideoStreamConnected),
+        cameraStreamLimit: count(attributes.MaximumVideoStreamAllowed),
       },
     };
   }

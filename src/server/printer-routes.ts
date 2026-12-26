@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import Type from "typebox";
 import {
   AddPrinter,
@@ -8,12 +8,13 @@ import {
   PrinterList,
   RenamePrinter,
 } from "../shared/api.ts";
-import type { Access } from "./access/access.ts";
+import type { AppOptions } from "./app.ts";
+import type { CameraView } from "./camera/camera.ts";
 import { COMMON_ERRORS } from "./errors.ts";
 import { LiveUpdates } from "./live-updates.ts";
-import type {
-  PrinterRegistry,
-  Printer as RegisteredPrinter,
+import {
+  type Printer as RegisteredPrinter,
+  RegistryError,
 } from "./printers/printer-registry.ts";
 
 const PrinterId = Type.Object({ id: Type.String() });
@@ -27,13 +28,21 @@ declare module "fastify" {
   }
 }
 
-/** Adds the routes for printers, discovery and live updates. */
+/** Adds the routes for printers, their cameras, discovery and live updates. */
 export function addPrinterRoutes(
   app: FastifyInstance,
-  registry: PrinterRegistry,
-  access: Access,
+  { registry, cameras, access }: AppOptions,
 ): void {
-  const list = (): PrinterList => ({ printers: registry.list().map(toApi) });
+  const view = (printer: RegisteredPrinter): Printer =>
+    toApi(printer, cameras.view(printer.id));
+  const list = (): PrinterList => ({ printers: registry.list().map(view) });
+
+  /** For answers that never end. Ends them with the login or token. */
+  const endWithLogin = (request: FastifyRequest, reply: FastifyReply) => {
+    if (request.caller === null) return;
+    const stop = access.onEnded(request.caller, () => reply.raw.destroy());
+    reply.raw.on("close", stop);
+  };
 
   app.get(
     "/api/v1/printers",
@@ -66,7 +75,7 @@ export function addPrinterRoutes(
     async (request, reply) => {
       const { printer, created } = await registry.add(request.body.address);
       reply.code(created ? 201 : 200);
-      return toApi(printer);
+      return view(printer);
     },
   );
 
@@ -86,7 +95,7 @@ export function addPrinterRoutes(
       },
     },
     async (request) =>
-      toApi(registry.rename(request.params.id, request.body.name)),
+      view(registry.rename(request.params.id, request.body.name)),
   );
 
   app.delete<{ Params: PrinterId }>(
@@ -106,6 +115,41 @@ export function addPrinterRoutes(
     async (request, reply) => {
       registry.remove(request.params.id);
       reply.code(204);
+    },
+  );
+
+  app.get<{ Params: PrinterId }>(
+    "/api/v1/printers/:id/camera",
+    {
+      // It would open the camera.
+      exposeHeadRoute: false,
+      schema: {
+        summary: "Watch the camera",
+        description:
+          "Never ends. Sends a JPEG picture about 15 times a second, as `multipart/x-mixed-replace`, which browsers show in an `<img>`. All viewers of a printer share one stream, which closes when the last one leaves. Answers 409 when the camera can't be opened now, and the printer's `camera.blocked` tells why.",
+        params: PrinterId,
+        response: {
+          200: {
+            content: {
+              "multipart/x-mixed-replace": { schema: Type.String() },
+            },
+          },
+          404: ApiError,
+          409: ApiError,
+          ...COMMON_ERRORS,
+        },
+      },
+    },
+    (request, reply) => {
+      if (!cameras.show(request.params.id, reply.raw)) {
+        throw new RegistryError(
+          "unknown_printer",
+          "This printer is not saved, or has no camera.",
+        );
+      }
+      endWithLogin(request, reply);
+      // Only now: until here, a failure still gets a normal answer.
+      reply.hijack();
     },
   );
 
@@ -131,10 +175,14 @@ export function addPrinterRoutes(
   );
 
   const updates = new LiveUpdates({ read: () => JSON.stringify(list()) });
-  const unsubscribe = registry.onChange(() => updates.changed());
+  const unsubscribe = [
+    registry.onChange(() => updates.changed()),
+    cameras.onChange(() => updates.changed()),
+  ];
   app.addHook("preClose", async () => {
-    unsubscribe();
+    for (const stop of unsubscribe) stop();
     updates.close();
+    await cameras.stop();
   });
   app.get(
     "/api/v1/events",
@@ -155,10 +203,7 @@ export function addPrinterRoutes(
     },
     (request, reply) => {
       updates.add(reply.raw);
-      if (request.caller !== null) {
-        const stop = access.onEnded(request.caller, () => reply.raw.destroy());
-        reply.raw.on("close", stop);
-      }
+      endWithLogin(request, reply);
       // Only now: until here, a failure still gets a normal answer.
       reply.hijack();
     },
@@ -166,7 +211,10 @@ export function addPrinterRoutes(
 }
 
 /** Leaves out the mainboard ID, which only we need. */
-function toApi({ id, name, address, snapshot }: RegisteredPrinter): Printer {
+function toApi(
+  { id, name, address, snapshot }: RegisteredPrinter,
+  camera: CameraView | null,
+): Printer {
   const { fileName, layer, totalLayers, progress, estimatedRemainingMs } =
     snapshot;
   return {
@@ -185,6 +233,7 @@ function toApi({ id, name, address, snapshot }: RegisteredPrinter): Printer {
     temperatures: snapshot.temperatures,
     error: snapshot.error,
     releaseFilm: snapshot.releaseFilm,
+    camera,
     diagnostics: snapshot.diagnostics,
   };
 }

@@ -151,6 +151,16 @@ progress {
   accent-color: var(--accent);
 }
 
+img {
+  display: block;
+  width: 100%;
+  /* The shape of the camera's picture, so that nothing moves when it arrives. */
+  aspect-ratio: 16 / 9;
+  border-radius: 0.375rem;
+  margin-bottom: 0.75rem;
+  background: #000000;
+}
+
 dl {
   margin: 0.5rem 0;
 }
@@ -199,6 +209,10 @@ button.main {
 button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: progress;
+}
+
+.camera button[aria-disabled="true"] {
+  cursor: not-allowed;
 }
 
 input {

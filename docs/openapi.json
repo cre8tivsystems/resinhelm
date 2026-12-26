@@ -199,7 +199,7 @@
             }
           },
           "409": {
-            "description": "No password is set",
+            "description": "Not possible in the current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -425,7 +425,7 @@
             }
           },
           "409": {
-            "description": "No password is set",
+            "description": "Not possible in the current state",
             "content": {
               "application/json": {
                 "schema": {
@@ -908,6 +908,104 @@
         }
       }
     },
+    "/api/v1/printers/{id}/camera": {
+      "get": {
+        "summary": "Watch the camera",
+        "description": "Never ends. Sends a JPEG picture about 15 times a second, as `multipart/x-mixed-replace`, which browsers show in an `<img>`. All viewers of a printer share one stream, which closes when the last one leaves. Answers 409 when the camera can't be opened now, and the printer's `camera.blocked` tells why.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Done",
+            "content": {
+              "multipart/x-mixed-replace": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request is not valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Log in first, or the password or token is wrong",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The request came from another website, or used a token where only a login is accepted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such printer or token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Not possible in the current state",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Something went wrong in the service",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request is not valid in another way",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/discovery": {
       "post": {
         "summary": "Search the network for printers",
@@ -1090,6 +1188,7 @@
           "code": {
             "enum": [
               "address_not_allowed",
+              "camera_not_available",
               "internal_error",
               "invalid_name",
               "invalid_request",
@@ -1309,6 +1408,84 @@
         ],
         "description": "Why a print could not go on. `unknown` means a code that ResinHelm doesn't recognise."
       },
+      "CameraState": {
+        "enum": [
+          "off",
+          "starting",
+          "live",
+          "waiting",
+          "closing"
+        ],
+        "description": "What our own stream is doing. `waiting` means that someone watches, but no picture arrives at the moment."
+      },
+      "CameraBlocked": {
+        "enum": [
+          "checking",
+          "ffmpeg_missing",
+          "first_layers",
+          "printer_not_ready",
+          "streams_in_use"
+        ],
+        "description": "Why the camera can't be opened now. `first_layers`: opening it early in a print can jam it. `streams_in_use`: the printer allows no more streams, and when no other program shows the camera, only switching the printer off and on helps. `checking`: a stream has just failed, and the printer hasn't told yet whether it still counts."
+      },
+      "Camera": {
+        "type": "object",
+        "required": [
+          "state",
+          "blocked",
+          "streams"
+        ],
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/CameraState"
+          },
+          "blocked": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CameraBlocked"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "streams": {
+            "type": "object",
+            "required": [
+              "used",
+              "limit",
+              "others"
+            ],
+            "properties": {
+              "used": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "others": {
+                "type": "number",
+                "description": "How many aren't ours. Each belongs to another program, or is stuck until the printer is switched off and on."
+              }
+            },
+            "description": "The streams that the printer counts, and allows."
+          }
+        }
+      },
       "Printer": {
         "type": "object",
         "required": [
@@ -1324,6 +1501,7 @@
           "temperatures",
           "error",
           "releaseFilm",
+          "camera",
           "diagnostics"
         ],
         "properties": {
@@ -1467,6 +1645,17 @@
               }
             },
             "description": "How often the release film was used, and its limit."
+          },
+          "camera": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Camera"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when it has none, or hasn't told yet."
           },
           "diagnostics": {
             "type": "object",

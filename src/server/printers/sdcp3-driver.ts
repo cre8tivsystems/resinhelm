@@ -14,6 +14,7 @@ import {
 export interface Sdcp3Options {
   host: string;
   port?: number;
+  cameraPort?: number;
   /**
    * Learned from the printer's first message when left out. When given, a
    * printer with another ID counts as no answer.
@@ -55,6 +56,7 @@ export function retryDelay(
 /** Reads one SDCP 3 printer, over one connection that it keeps alive. */
 export class Sdcp3Driver implements PrinterDriver {
   private readonly url: string;
+  private readonly cameraUrl: string;
   private readonly timing: Timing;
   private readonly listeners = new Set<(snapshot: PrinterSnapshot) => void>();
   private current: PrinterSnapshot;
@@ -68,6 +70,7 @@ export class Sdcp3Driver implements PrinterDriver {
 
   constructor(options: Sdcp3Options) {
     this.url = `ws://${options.host}:${options.port ?? 3030}/websocket`;
+    this.cameraUrl = `rtsp://${options.host}:${options.cameraPort ?? 554}/video`;
     this.timing = { ...DEFAULT_TIMING, ...options.timing };
     this.current = {
       ...emptySnapshot(),
@@ -95,6 +98,10 @@ export class Sdcp3Driver implements PrinterDriver {
     this.running = false;
     clearTimeout(this.retry);
     this.disconnect();
+  }
+
+  refresh(): void {
+    this.requestAll();
   }
 
   private connect(): void {
@@ -150,11 +157,23 @@ export class Sdcp3Driver implements PrinterDriver {
         releaseFilm: { ...this.current.releaseFilm, used: releaseFilmUsed },
       });
     } else {
-      const { releaseFilmLimit, ...attributes } = message.update;
+      const {
+        releaseFilmLimit,
+        hasCamera,
+        cameraStreamsUsed,
+        cameraStreamLimit,
+        ...attributes
+      } = message.update;
       this.update({
         ...attributes,
         mainboardId,
         releaseFilm: { ...this.current.releaseFilm, limit: releaseFilmLimit },
+        cameraUrl: hasCamera ? this.cameraUrl : null,
+        cameraStreams: {
+          used: cameraStreamsUsed,
+          limit: cameraStreamLimit,
+          reportedAt: new Date(),
+        },
       });
     }
     // Requests sent before the ID was known may have been ignored.

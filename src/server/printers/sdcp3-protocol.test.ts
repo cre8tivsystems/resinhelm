@@ -254,6 +254,9 @@ describe("values", () => {
         model: "Saturn 4 Ultra 16K",
         firmware: "V1.5.9",
         releaseFilmLimit: 60_000,
+        hasCamera: true,
+        cameraStreamsUsed: 0,
+        cameraStreamLimit: 2,
       },
     });
   });
