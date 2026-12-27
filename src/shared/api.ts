@@ -59,6 +59,52 @@ export const PrinterError = Type.Enum(
 );
 export type PrinterError = Type.Static<typeof PrinterError>;
 
+export const CameraState = Type.Enum(
+  ["off", "starting", "live", "waiting", "closing"],
+  {
+    title: "CameraState",
+    description:
+      "What our own stream is doing. `waiting` means that someone watches, but no picture arrives at the moment.",
+  },
+);
+export type CameraState = Type.Static<typeof CameraState>;
+
+export const CameraBlocked = Type.Enum(
+  [
+    "checking",
+    "ffmpeg_missing",
+    "first_layers",
+    "printer_not_ready",
+    "streams_in_use",
+  ],
+  {
+    title: "CameraBlocked",
+    description:
+      "Why the camera can't be opened now. `first_layers`: opening it early in a print can jam it. `streams_in_use`: the printer allows no more streams, and when no other program shows the camera, only switching the printer off and on helps. `checking`: a stream has just failed, and the printer hasn't told yet whether it still counts.",
+  },
+);
+export type CameraBlocked = Type.Static<typeof CameraBlocked>;
+
+export const Camera = Type.Object(
+  {
+    state: CameraState,
+    blocked: nullable(CameraBlocked),
+    streams: Type.Object(
+      {
+        used: nullable(Type.Number()),
+        limit: nullable(Type.Number()),
+        others: Type.Number({
+          description:
+            "How many aren't ours. Each belongs to another program, or is stuck until the printer is switched off and on.",
+        }),
+      },
+      { description: "The streams that the printer counts, and allows." },
+    ),
+  },
+  { title: "Camera" },
+);
+export type Camera = Type.Static<typeof Camera>;
+
 export const PrintJob = Type.Object(
   {
     fileName: nullable(Type.String()),
@@ -113,6 +159,9 @@ export const Printer = Type.Object(
       { used: nullable(Type.Number()), limit: nullable(Type.Number()) },
       { description: "How often the release film was used, and its limit." },
     ),
+    camera: Type.Union([Camera, Type.Null()], {
+      description: "Null when it has none, or hasn't told yet.",
+    }),
     diagnostics: Type.Record(Type.String(), Type.Unknown(), {
       description:
         "Raw values from the printer, for finding problems. They can change at any time, so don't build on them.",
@@ -216,6 +265,7 @@ export const ApiError = Type.Object(
   {
     code: Type.Enum([
       "address_not_allowed",
+      "camera_not_available",
       "internal_error",
       "invalid_name",
       "invalid_request",

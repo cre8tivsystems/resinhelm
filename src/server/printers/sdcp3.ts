@@ -11,6 +11,7 @@ export interface Sdcp3ProtocolOptions {
   routes?: Route[];
   port?: number;
   discoveryPort?: number;
+  cameraPort?: number;
   /** How long to wait for answers. */
   waitMs?: number;
   timing?: Partial<Timing>;
@@ -20,7 +21,14 @@ export interface Sdcp3ProtocolOptions {
 export function sdcp3Protocol(
   options: Sdcp3ProtocolOptions = {},
 ): PrinterProtocol {
-  const { routes, port, discoveryPort, waitMs = 5_000, timing } = options;
+  const {
+    routes,
+    port,
+    discoveryPort,
+    cameraPort,
+    waitMs = 5_000,
+    timing,
+  } = options;
   return {
     search: (signal) =>
       searchPrinters({
@@ -58,7 +66,7 @@ export function sdcp3Protocol(
     },
 
     createDriver: (address, mainboardId) =>
-      new Sdcp3Driver({ host: address, port, mainboardId, timing }),
+      new Sdcp3Driver({ host: address, port, cameraPort, mainboardId, timing }),
   };
 }
 

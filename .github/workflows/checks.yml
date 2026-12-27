@@ -43,6 +43,8 @@ jobs:
         run: curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused http://127.0.0.1:4780/api/v1/health
       - name: The page is in the image
         run: curl --fail --silent --show-error http://127.0.0.1:4780/ | grep "<title>"
+      - name: The camera program is in the image
+        run: docker compose exec -T resinhelm ffmpeg -version
       - name: It refuses the network without a password
         run: |
           if docker compose run --rm --env RESINHELM_HOST=0.0.0.0 --env RESINHELM_PORT=4781 resinhelm > refused.txt 2>&1; then exit 1; fi

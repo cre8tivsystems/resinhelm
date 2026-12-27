@@ -16,8 +16,10 @@ import { type Browser, chromium, type Page } from "playwright-core";
 import { Access } from "../server/access/access.ts";
 import { savePassword } from "../server/access/password.ts";
 import { buildApp } from "../server/app.ts";
+import { Cameras } from "../server/camera/cameras.ts";
 import { HOST } from "../server/config.ts";
 import { PrinterRegistry } from "../server/printers/printer-registry.ts";
+import { SIMULATED_FFMPEG } from "../simulator/simulated-camera.ts";
 import { SimulatedNetwork } from "../simulator/simulated-network.ts";
 
 // The built page, in a real browser, with simulated printers.
@@ -69,7 +71,12 @@ beforeEach(async () => {
 
 /** Starts the service, with whatever is in the data folder. */
 async function serve(port = 0): Promise<void> {
-  app = buildApp({ registry, access: new Access(folder) });
+  const cameras = new Cameras({
+    registry,
+    command: SIMULATED_FFMPEG,
+    timing: { settleMs: 300, quietMs: 500 },
+  });
+  app = buildApp({ registry, cameras, access: new Access(folder) });
   // Jest can't load the plugin that serves these files on Node 22.
   const config = { open: true };
   app.get("/", { config }, (_request, reply) =>
@@ -236,6 +243,70 @@ describe("a printer", () => {
     );
     await page.getByText("Found 1 printer.").waitFor({ state: "attached" });
     expect(await page.locator("img").count()).toBe(0);
+  });
+});
+
+describe("the camera", () => {
+  const picture = () => page.getByAltText("Live view of Left");
+  const until = async (check: () => boolean | Promise<boolean>) => {
+    const deadline = Date.now() + 10_000;
+    while (!(await check())) {
+      if (Date.now() > deadline) throw new Error("It never happened");
+      await page.waitForTimeout(20);
+    }
+  };
+
+  test("opens on request, shows pictures, and closes when hidden", async () => {
+    const { camera } = await network.add(A, "Left");
+    await registry.add(A);
+    await page.goto(url);
+    await shown("Camera streams in use: 0 of 2");
+    expect(camera.opened).toBe(0);
+    await button("Show camera of Left").click();
+    await until(() =>
+      picture().evaluate(
+        (image) => (image as HTMLImageElement).naturalWidth > 0,
+      ),
+    );
+    await shown("Camera streams in use: 1 of 2");
+    // Our own stream is no reason for a warning.
+    await page.waitForTimeout(500);
+    expect(await page.getByText("not from ResinHelm").count()).toBe(0);
+
+    camera.silent = true;
+    await shown("Waiting for the picture");
+    camera.silent = false;
+    await page
+      .getByText("Waiting for the picture")
+      .waitFor({ state: "detached" });
+
+    await button("Hide camera of Left").click();
+    await until(() => camera.used === 0);
+    await shown("Camera streams in use: 0 of 2");
+    // It works a second time, and leaving the page closes it too.
+    await button("Show camera of Left").click();
+    await until(() => camera.used === 1);
+    await page.goto("about:blank");
+    await until(() => camera.used === 0);
+  });
+
+  test("tells when it can't be opened, and what helps", async () => {
+    const printer = await network.add(A, "Left");
+    printer.camera.used = 1;
+    await registry.add(A);
+    await page.goto(url);
+    await shown("One camera stream is not from ResinHelm.");
+    await shown("You can still open the camera.");
+    printer.camera.used = 2;
+    await shown("The printer allows no more camera streams.");
+    await shown("only switching the printer off and on frees it");
+    expect(await page.getByText("You can still open").count()).toBe(0);
+    await button("Show camera of Left").click({ force: true });
+    printer.camera.used = 0;
+    printer.set({ machine: 1, print: 3, layer: 2, totalLayers: 9 });
+    await shown("The camera can be opened from layer 3");
+    expect(await picture().count()).toBe(0);
+    expect(printer.camera.opened).toBe(0);
   });
 });
 

@@ -8,6 +8,7 @@ import {
 } from "react";
 import type { Printer, PrintJob } from "../shared/api.ts";
 import { MAX_NAME_LENGTH } from "../shared/limits.ts";
+import { CameraView } from "./camera-view.tsx";
 import {
   ERROR_MESSAGES,
   formatDuration,
@@ -49,6 +50,9 @@ export function PrinterCard({
         </p>
       )}
       {error !== null && <p className="problem">{ERROR_MESSAGES[error]}</p>}
+      {printer.camera !== null && (
+        <CameraView id={printer.id} name={name} camera={printer.camera} />
+      )}
       {job !== null && <Job job={job} />}
       <Readings printer={printer} />
       <p className="quiet">

@@ -22,6 +22,26 @@ export function readPort(value: string | undefined): number {
 }
 
 /**
+ * Reads RESINHELM_CAMERA_PORTS, such as "14780-14799": the ports on this
+ * computer where cameras send their pictures. Null when any port will do.
+ */
+export function readCameraPorts(
+  value: string | undefined,
+): { first: number; last: number } | null {
+  if (value === undefined || value === "") return null;
+  const [first = 0, last = 0] = (/^(\d+)-(\d+)$/.exec(value) ?? [])
+    .slice(1)
+    .map(Number);
+  // Each open camera needs two.
+  if (first < 1 || last > 65535 || last <= first) {
+    throw new Error(
+      "RESINHELM_CAMERA_PORTS must be two port numbers, such as 14780-14799",
+    );
+  }
+  return { first, last };
+}
+
+/**
  * Reads the address to listen on from RESINHELM_HOST. Refuses every address
  * that other computers may reach while no password is set.
  */

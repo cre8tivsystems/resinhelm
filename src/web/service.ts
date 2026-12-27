@@ -62,6 +62,11 @@ export async function removePrinter(id: string): Promise<void> {
   await send("DELETE", `/printers/${encodeURIComponent(id)}`);
 }
 
+/** Where an image shows the camera. Each time new, so that none is reused. */
+export function cameraUrl(id: string): string {
+  return `/api/v1/printers/${encodeURIComponent(id)}/camera?at=${Date.now()}`;
+}
+
 export async function logIn(password: string): Promise<void> {
   const body: LogIn = { password };
   await send("POST", "/session", body);

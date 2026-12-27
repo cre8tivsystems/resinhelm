@@ -9,6 +9,7 @@ import { SimulatedPrinter } from "./simulated-printer.ts";
 
 const TIMING = {
   statusEveryMs: 50,
+  attributesEveryMs: 100,
   silenceLimitMs: 400,
   retryMinMs: 20,
   retryMaxMs: 100,
@@ -55,6 +56,7 @@ export class SimulatedNetwork implements PrinterProtocol {
       host: "127.0.0.1",
       // Nothing listens on port 1.
       port: this.printers.get(address)?.port ?? 1,
+      cameraPort: this.printers.get(address)?.camera.port ?? 1,
       mainboardId,
       timing: TIMING,
     });

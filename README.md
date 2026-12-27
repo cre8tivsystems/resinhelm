@@ -2,7 +2,7 @@
 
 Watch your networked resin printers from a browser, on your own network and without a cloud account. Other software can use the same documented API.
 
-**This is an early version.** It shows live status for several printers. The camera, files and print control are planned. Support is best-effort.
+**This is an early version.** It shows live status and the camera of several printers. Files and print control are planned. Support is best-effort.
 
 ## Tested printers
 
@@ -36,6 +36,14 @@ This installs what ResinHelm needs in its own folder and starts it. Press Ctrl+C
 
 On Windows, use PowerShell. The old Command Prompt (`cmd`) doesn't understand the `;`, so there you run `npm ci` first and then `npm start`.
 
+To see the camera, also install [ffmpeg](https://ffmpeg.org/download.html), a free program that reads video, and start ResinHelm again:
+
+- Windows: `winget install Gyan.FFmpeg`, then open a new terminal
+- macOS, with [Homebrew](https://brew.sh): `brew install ffmpeg`
+- Debian or Ubuntu: `sudo apt install ffmpeg`
+
+Everything else works without it. The Docker image already contains it.
+
 ### With Docker on Linux
 
 You need Docker Engine with the Compose plugin.
@@ -68,6 +76,7 @@ What is different from the other ways:
 
 - **The search doesn't find printers.** Add each one by its IP address, which the printer shows in its network settings.
 - **ResinHelm doesn't notice when a printer's IP address changes.** Elsewhere it searches for the printer and finds it again. Here, give the printer a fixed address in your router, often called a DHCP reservation. If the address did change, add the printer again at the new one. It keeps its name.
+- **At most 10 cameras can be open at once,** because printers send their pictures to a fixed set of ports, `14780` to `14799` (UDP). A firewall must let these through.
 - **ResinHelm runs only while Docker Desktop does.** To have it after a reboot, let Docker Desktop start when you sign in.
 
 This was tested on Windows with a real printer. On macOS nobody has tried it yet.
@@ -78,6 +87,17 @@ This was tested on Windows with a real printer. On macOS nobody has tried it yet
 2. Search the network, or type the printer's IP address if the search doesn't find it. With Docker Desktop, always type the address.
 
 If neither works, check that the printer is on and on the same network, and that a firewall doesn't block ResinHelm.
+
+## Watch the camera
+
+Select **Show camera** on a printer. The first picture can take 10 seconds. Everyone who watches shares one stream, and it closes when the last one leaves.
+
+- **During the first layers the camera can't be opened,** because that is said to jam it. It works from layer 3. A camera that is already open stays open.
+- **The printer allows only two streams.** ResinHelm uses at most one, and shows how many are in use.
+- **A stream can get stuck,** for example after a crash or a power cut to the computer that runs ResinHelm. It then counts as in use although nobody watches. If no other program shows the camera, only switching the printer off and on frees it. Wait until no print is running.
+- **If no picture ever appears,** a firewall may block it. Printers send pictures by UDP, to the computer that runs ResinHelm. Such a stream can stay in use for up to 15 minutes after you hide it. Let it end before you stop ResinHelm, otherwise it gets stuck.
+- **Stop ResinHelm normally,** with Ctrl+C or `docker compose down`. This closes the cameras, which can take up to 20 seconds.
+- **Browsers show about five cameras at once,** because they limit the connections to one address.
 
 ## Use it from other computers
 
@@ -124,6 +144,7 @@ Another proxy must pass on the original `Host` header, otherwise ResinHelm takes
 |---|---|---|
 | `RESINHELM_HOST` | Address to listen on | `127.0.0.1`, this computer only |
 | `RESINHELM_PORT` | Port to listen on. If you change it, use it instead of `4780` in the addresses in this guide | `4780` |
+| `RESINHELM_CAMERA_PORTS` | Ports on which printers may send camera pictures (UDP), such as `14780-14799`. Each open camera needs two. Useful with a strict firewall | Any free port |
 | `RESINHELM_DATA` | Folder for everything ResinHelm saves. With Docker, always the `data` volume | `data` in this folder |
 
 The data folder contains printer IDs and addresses, and hashes of the password and API tokens. Don't share it.

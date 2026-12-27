@@ -5,7 +5,8 @@ services:
     # Finding printers uses a network broadcast, which needs the host's network.
     network_mode: host
     restart: unless-stopped
-    # Time to disconnect from the printers before the container is ended.
+    # Time to close the cameras before the container is ended. One that isn't
+    # closed stays in use until its printer is switched off.
     stop_grace_period: 30s
     environment:
       # Set these in a file named .env. README.md explains them.

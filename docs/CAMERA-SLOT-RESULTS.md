@@ -15,7 +15,7 @@
 ## Answers
 
 1. **Does a power cycle clear a slot leaked by a network drop?** Yes.
-2. **Does the slot ever clear by itself?** Not within 8 hours 54 minutes. The slot left by ending ffmpeg by force was still in use then, in all 55 readings, one about every 10 minutes. The printer ran two prints in that time. Treat a stuck slot as stuck until a power cycle. **This is not final:** the check goes on for up to 22 hours, and this answer will be updated if the slot clears.
+2. **Does the slot ever clear by itself?** Not within 21 hours 35 minutes, when we stopped checking. The slot left by ending ffmpeg by force was in use in all 132 readings, one about every 10 minutes. The printer also printed in that time. Treat a stuck slot as stuck until a power cycle.
 3. **Does a longer ffmpeg timeout let one viewer survive a two-minute drop and still release its slot?** Yes, both times. The printer kept sending, and the picture came back in the same session.
 4. **Does the printer accept a TEARDOWN for the old session?** Not tested, because the longer timeout works.
 

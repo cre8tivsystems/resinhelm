@@ -10,6 +10,8 @@ import {
   type AccessErrorCode,
 } from "./access/access.ts";
 import { addAccessRoutes, requireLogin } from "./access/access-routes.ts";
+import { CameraError } from "./camera/camera.ts";
+import type { Cameras } from "./camera/cameras.ts";
 import { OPEN_ERRORS } from "./errors.ts";
 import { isOwnOrigin } from "./origin.ts";
 import { addPrinterRoutes } from "./printer-routes.ts";
@@ -21,6 +23,7 @@ import {
 
 export interface AppOptions {
   registry: PrinterRegistry;
+  cameras: Cameras;
   access: Access;
   /** Write logs to standard output. */
   logger?: boolean;
@@ -28,8 +31,12 @@ export interface AppOptions {
   onRoute?: (route: RouteOptions) => void;
 }
 
-const STATUS_CODES: Record<RegistryErrorCode | AccessErrorCode, number> = {
+const STATUS_CODES: Record<
+  RegistryErrorCode | AccessErrorCode | CameraError["code"],
+  number
+> = {
   address_not_allowed: 400,
+  camera_not_available: 409,
   invalid_name: 400,
   no_password_set: 409,
   no_printer_found: 422,
@@ -45,6 +52,8 @@ const STATUS_CODES: Record<RegistryErrorCode | AccessErrorCode, number> = {
 export function buildApp(options: AppOptions): FastifyInstance {
   const app = Fastify({
     logger: options.logger ?? false,
+    // Browsers keep spare connections open, which would delay a stop.
+    forceCloseConnections: true,
     // A number is not a name. By default it would be turned into one.
     ajv: { customOptions: { coerceTypes: false } },
   });
@@ -72,7 +81,11 @@ export function buildApp(options: AppOptions): FastifyInstance {
   });
 
   app.setErrorHandler((error: FastifyError, request, reply) => {
-    if (error instanceof RegistryError || error instanceof AccessError) {
+    if (
+      error instanceof RegistryError ||
+      error instanceof AccessError ||
+      error instanceof CameraError
+    ) {
       const { code, message } = error;
       return reply.code(STATUS_CODES[code]).send({ code, message });
     }
@@ -105,7 +118,7 @@ export function buildApp(options: AppOptions): FastifyInstance {
     async (): Promise<Health> => ({ status: "ok" }),
   );
   addAccessRoutes(app, options.access);
-  addPrinterRoutes(app, options.registry, options.access);
+  addPrinterRoutes(app, options);
 
   return app;
 }

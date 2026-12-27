@@ -26,6 +26,15 @@ export interface PrinterSnapshot {
   };
   error: PrinterError | null;
   releaseFilm: { used: number | null; limit: number | null };
+  /** Where its camera is. Null without a camera, or until that is known. */
+  cameraUrl: string | null;
+  /** How many viewers the printer counts, and allows. */
+  cameraStreams: {
+    used: number | null;
+    limit: number | null;
+    /** When it last told. */
+    reportedAt: Date | null;
+  };
   /** Raw protocol values, only for finding out why a state was chosen. */
   diagnostics: Record<string, unknown>;
 }
@@ -37,6 +46,8 @@ export interface PrinterDriver {
   start(): void;
   /** Disconnects for good. */
   stop(): void;
+  /** Asks for all values now, without waiting for the next turn. */
+  refresh(): void;
   /** Calls the listener after every update. Returns a function that ends it. */
   onUpdate(listener: (snapshot: PrinterSnapshot) => void): () => void;
 }
@@ -77,6 +88,8 @@ export function emptySnapshot(): PrinterSnapshot {
     temperatures: { tank: null, tankTarget: null, uvLed: null },
     error: null,
     releaseFilm: { used: null, limit: null },
+    cameraUrl: null,
+    cameraStreams: { used: null, limit: null, reportedAt: null },
     diagnostics: {},
   };
 }
