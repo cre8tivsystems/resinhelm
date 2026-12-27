@@ -1,4 +1,6 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -20,6 +22,7 @@ import { savePassword } from "../access/password.ts";
 import { buildApp } from "../app.ts";
 import { HOST } from "../config.ts";
 import { PrinterRegistry } from "../printers/printer-registry.ts";
+import { DEFAULT_TIMING, Camera as OneCamera } from "./camera.ts";
 import { Cameras } from "./cameras.ts";
 import { PictureReader } from "./ffmpeg.ts";
 
@@ -194,6 +197,40 @@ describe("slots", () => {
     registry.remove(id);
     await until(() => printer.camera.used === 0 && viewer.ended);
     expect(cameras.view(id)).toBeNull();
+  });
+
+  test("stay free when the printer reports no camera any more", async () => {
+    const viewer = await watch();
+    await until(() => viewer.pictures > 0);
+    printer.hasCamera = false;
+    printer.sendAttributes();
+    await until(() => printer.camera.used === 0 && viewer.ended);
+    expect(cameras.view(id)).toBeNull();
+    expect((await watch()).status).toBe(404);
+  });
+
+  test("a second call to stop waits for the same end", async () => {
+    const snapshot = registry.list()[0]?.snapshot;
+    if (snapshot === undefined) throw new Error("There is no printer");
+    const camera = new OneCamera(
+      {
+        command: SIMULATED_FFMPEG,
+        ports: null,
+        timing: DEFAULT_TIMING,
+        refresh: () => {},
+        onChange: () => {},
+        log: () => {},
+      },
+      snapshot,
+    );
+    const server = createServer((_request, response) => camera.add(response));
+    await new Promise<void>((done) => server.listen(0, HOST, done));
+    url = `http://${HOST}:${(server.address() as AddressInfo).port}`;
+    const viewer = await watch();
+    await until(() => viewer.pictures > 0);
+    await Promise.all([camera.stop(), camera.stop()]);
+    expect(printer.camera.used).toBe(0);
+    server.close();
   });
 
   test("a network problem keeps the same stream", async () => {

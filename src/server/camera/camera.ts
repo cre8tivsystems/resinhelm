@@ -85,6 +85,7 @@ export class Camera {
   private watch: NodeJS.Timeout | undefined;
   private recount: NodeJS.Timeout | undefined;
   private onEnded: (() => void) | undefined;
+  private stopping: Promise<void> | undefined;
 
   constructor(options: CameraOptions, printer: PrinterSnapshot) {
     this.options = options;
@@ -125,7 +126,12 @@ export class Camera {
   }
 
   /** Ends every viewer, and the stream. Waits until ffmpeg has stopped. */
-  async stop(): Promise<void> {
+  stop(): Promise<void> {
+    this.stopping ??= this.end();
+    return this.stopping;
+  }
+
+  private async end(): Promise<void> {
     this.stopped = true;
     clearTimeout(this.recount);
     this.viewers.end();

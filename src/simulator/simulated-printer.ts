@@ -69,6 +69,8 @@ export class SimulatedPrinter {
   ignoreDiscovery = 0;
   /** Set to false to accept connections without ever answering. */
   answering = true;
+  /** Set to false to report no camera. */
+  hasCamera = true;
   readonly mainboardId: string;
   readonly name: string;
   readonly camera: SimulatedCamera;
@@ -266,6 +268,7 @@ export class SimulatedPrinter {
     return {
       Attributes: {
         ...this.attributesSample.Attributes,
+        ...(!this.hasCamera && { Capabilities: [] }),
         Name: this.name,
         MainboardID: this.mainboardId,
         NumberOfVideoStreamConnected: this.camera.used,

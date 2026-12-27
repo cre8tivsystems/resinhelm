@@ -199,7 +199,7 @@
             }
           },
           "409": {
-            "description": "Not possible in the current state",
+            "description": "No password is set",
             "content": {
               "application/json": {
                 "schema": {
@@ -425,7 +425,7 @@
             }
           },
           "409": {
-            "description": "Not possible in the current state",
+            "description": "No password is set",
             "content": {
               "application/json": {
                 "schema": {
@@ -974,7 +974,7 @@
             }
           },
           "409": {
-            "description": "Not possible in the current state",
+            "description": "The camera can't be opened now",
             "content": {
               "application/json": {
                 "schema": {

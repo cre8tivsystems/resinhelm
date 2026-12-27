@@ -16,12 +16,18 @@ const RESPONSES: Record<string, string> = {
   401: "Log in first, or the password or token is wrong",
   403: "The request came from another website, or used a token where only a login is accepted",
   404: "There is no such printer or token",
-  409: "Not possible in the current state",
   "4xx": "The request is not valid in another way",
   422: "No printer answered",
   429: "Too many attempts",
   500: "Something went wrong in the service",
   503: "Not possible at the moment",
+};
+
+/** What status 409 means, which differs by path. */
+const CONFLICTS: Record<string, string> = {
+  "/api/v1/session": "No password is set",
+  "/api/v1/tokens": "No password is set",
+  "/api/v1/printers/:id/camera": "The camera can't be opened now",
 };
 
 /** Describes the API from the routes that the service really has. */
@@ -79,9 +85,10 @@ function operation(route: RouteOptions, schemas: Json): Json {
   };
   const responses = Object.entries(schema.response ?? {}).map(
     ([status, body]) => {
-      const description = RESPONSES[status];
+      const description =
+        status === "409" ? CONFLICTS[route.url] : RESPONSES[status];
       if (description === undefined) {
-        throw new Error(`Describe status ${status} in openapi.ts`);
+        throw new Error(`Describe ${status} of ${route.url} in openapi.ts`);
       }
       return [status.toUpperCase(), { description, ...content(body, schemas) }];
     },
