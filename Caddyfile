@@ -1,0 +1,19 @@
+# For the optional HTTPS in the Compose files. README.md explains it.
+{
+	# Browsers send no name when the address is an IP address.
+	default_sni {$RESINHELM_NAME}
+	# The container has no browser that needs to trust the certificate.
+	skip_install_trust
+	# Not needed, and with the host's network other programs could reach it.
+	admin off
+	# Live updates and cameras never end by themselves.
+	grace_period 3s
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$RESINHELM_NAME} {
+	tls internal
+	reverse_proxy {$RESINHELM_UPSTREAM}
+}
