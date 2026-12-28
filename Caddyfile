@@ -15,5 +15,7 @@
 
 {$RESINHELM_NAME} {
 	tls internal
+	# Passes on live updates and camera pictures at once. Don't set flush_interval
+	# to -1: a camera would then stay open after its last viewer leaves.
 	reverse_proxy {$RESINHELM_UPSTREAM}
 }

@@ -77,5 +77,6 @@ jobs:
           docker compose port resinhelm 4780 | grep "^127.0.0.1:4780$"
           RESINHELM_NAME=resinhelm.test docker compose --profile https up --detach
           bash .github/check-https.sh
+          docker compose --profile https rm --stop --force caddy
       - if: always()
         run: docker compose logs

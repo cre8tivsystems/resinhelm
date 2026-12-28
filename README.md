@@ -129,7 +129,7 @@ ResinHelm uses plain HTTP, so others on the same network could read the password
    - The IP address of the computer that runs ResinHelm is simplest. Give the computer a fixed address in your router, often called a DHCP reservation.
    - A name works only if your network knows it. Many routers let you add one, under a title such as "local DNS".
 2. Set a password, if you haven't yet: `docker compose run --rm resinhelm npm run password`
-3. Put these lines in the `.env` file next to `compose.yaml`, with your own address or name. Keep a `COMPOSE_FILE` line, and remove a `RESINHELM_HOST` line, so that other devices can connect only with HTTPS:
+3. Put these lines in the `.env` file next to `compose.yaml`, with your own address or name. Keep a `COMPOSE_FILE` line. **Remove any `RESINHELM_HOST` line,** otherwise other devices can still connect without HTTPS:
    ```
    COMPOSE_PROFILES=https
    RESINHELM_NAME=192.168.1.50

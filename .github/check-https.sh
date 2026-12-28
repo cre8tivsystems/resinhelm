@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Opens ResinHelm through Caddy as another device would: by name, over HTTPS,
 # trusting only Caddy's root certificate. Set COMPOSE_FILE as for Compose.
+# Made for Linux. On Windows, curl also needs --ssl-no-revoke, because Caddy's
+# certificates don't say where to check whether they were revoked.
 set -euo pipefail
 root=/data/caddy/pki/authorities/local/root.crt
 for _ in $(seq 20); do
