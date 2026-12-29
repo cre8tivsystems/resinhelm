@@ -259,6 +259,10 @@ describe("the camera", () => {
   test("opens on request, shows pictures, and closes when hidden", async () => {
     const { camera } = await network.add(A, "Left");
     await registry.add(A);
+    let requests = 0;
+    page.on("request", (request) => {
+      if (request.url().includes("/camera")) requests++;
+    });
     await page.goto(url);
     await shown("Camera streams in use: 0 of 2");
     expect(camera.opened).toBe(0);
@@ -279,6 +283,8 @@ describe("the camera", () => {
     await page
       .getByText("Waiting for the picture")
       .waitFor({ state: "detached" });
+    // The page has changed several times, without starting the picture again.
+    expect(requests).toBe(1);
 
     await button("Hide camera of Left").click();
     await until(() => camera.used === 0);

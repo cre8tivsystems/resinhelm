@@ -28,25 +28,25 @@ export function CameraView(props: {
   camera: Camera;
 }): ReactElement {
   const { id, name, camera } = props;
-  const [watching, setWatching] = useState(false);
+  // Kept while watching: a new address would start the picture again.
+  const [url, setUrl] = useState<string | null>(null);
   const [problem, setProblem] = useState(false);
   const { state, blocked, streams } = camera;
+  const watching = url !== null;
 
   const show = () => {
     if (blocked !== null) return;
     setProblem(false);
-    setWatching(true);
+    setUrl(cameraUrl(id));
   };
   const failed = () => {
-    setWatching(false);
+    setUrl(null);
     setProblem(true);
   };
 
   return (
     <section className="camera" aria-label={`Camera of ${name}`}>
-      {watching && (
-        <Picture url={cameraUrl(id)} name={name} onFailed={failed} />
-      )}
+      {url !== null && <Picture url={url} name={name} onFailed={failed} />}
       <p className="quiet" role="status">
         {watching ? WATCHING[state] : blocked !== null && BLOCKED[blocked]}
       </p>
@@ -60,7 +60,7 @@ export function CameraView(props: {
         {watching ? (
           <button
             type="button"
-            onClick={() => setWatching(false)}
+            onClick={() => setUrl(null)}
             aria-label={`Hide camera of ${name}`}
           >
             Hide camera
