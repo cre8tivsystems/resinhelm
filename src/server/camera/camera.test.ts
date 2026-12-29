@@ -170,6 +170,24 @@ describe("sharing", () => {
     expect(printer.camera.used).toBe(1);
   });
 
+  test("a viewer that left before it was added isn't counted", async () => {
+    const server = createServer((_request, response) => {
+      response.on("close", () => {
+        cameras.show(id, response);
+        server.close();
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, HOST, resolve));
+    const { port } = server.address() as AddressInfo;
+    const abort = new AbortController();
+    const request = fetch(`http://${HOST}:${port}`, { signal: abort.signal });
+    server.once("request", () => abort.abort());
+    await expect(request).rejects.toThrow();
+    await until(() => !server.listening);
+    expect(view().state).toBe("off");
+    expect(printer.camera.opened).toBe(0);
+  });
+
   test("a viewer that reads nothing doesn't stop the others", async () => {
     const { default: http } = await import("node:http");
     const stuck = http.get(`${url}/api/v1/printers/${id}/camera`, (answer) =>

@@ -35,6 +35,8 @@ export class LiveUpdates {
   add(response: ServerResponse): void {
     // Read first: if this fails, nothing has been sent yet.
     const first = this.event();
+    // It has left already, and would never tell again.
+    if (response.destroyed) return;
     const client: Client = { response, full: false, behind: false };
     this.clients.add(client);
     response.on("close", () => this.remove(client));

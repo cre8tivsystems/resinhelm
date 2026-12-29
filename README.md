@@ -76,10 +76,23 @@ What is different from the other ways:
 
 - **The search doesn't find printers.** Add each one by its IP address, which the printer shows in its network settings.
 - **ResinHelm doesn't notice when a printer's IP address changes.** Elsewhere it searches for the printer and finds it again. Here, give the printer a fixed address in your router, often called a DHCP reservation. If the address did change, add the printer again at the new one. It keeps its name.
-- **At most 10 cameras can be open at once,** because printers send their pictures to a fixed set of ports, `14780` to `14799` (UDP). A firewall must let these through.
+- **At most 10 cameras can be open at once,** because printers send their pictures to a fixed set of ports, `14780` to `14799` (UDP). Windows Firewall blocks them until you [allow them](#allow-it-in-windows-firewall).
 - **ResinHelm runs only while Docker Desktop does.** To have it after a reboot, let Docker Desktop start when you sign in.
 
 This was tested on Windows with a real printer. On macOS nobody has tried it yet.
+
+#### Allow it in Windows Firewall
+
+On a network that Windows calls private, as most home networks should be, Windows Firewall can block the camera and other devices even though Docker is allowed. Open **Terminal (Admin)** from the Start button's right-click menu, and run the lines you need in PowerShell:
+
+```powershell
+# The camera
+New-NetFirewallRule -DisplayName "ResinHelm camera" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 14780-14799 -Profile Private -RemoteAddress LocalSubnet
+# Other devices, with HTTPS
+New-NetFirewallRule -DisplayName "ResinHelm HTTPS" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443 -Profile Private -RemoteAddress LocalSubnet
+```
+
+They let in only devices on your own network, for any program that uses these ports. `Remove-NetFirewallRule -DisplayName "ResinHelm*"` removes them again.
 
 ## Add your printers
 
@@ -95,7 +108,7 @@ Select **Show camera** on a printer. The first picture can take 10 seconds. Ever
 - **During the first layers the camera can't be opened,** because that is said to jam it. It works from layer 3. A camera that is already open stays open.
 - **The printer allows only two streams.** ResinHelm uses at most one, and shows how many are in use.
 - **A stream can get stuck,** for example after a crash or a power cut to the computer that runs ResinHelm. It then counts as in use although nobody watches. If no other program shows the camera, only switching the printer off and on frees it. Wait until no print is running.
-- **If no picture ever appears,** a firewall may block it. Printers send pictures by UDP, to the computer that runs ResinHelm. Such a stream can stay in use for up to 15 minutes after you hide it. Let it end before you stop ResinHelm, otherwise it gets stuck.
+- **If no picture ever appears,** a firewall may block it. Printers send pictures by UDP, to the computer that runs ResinHelm. With Docker Desktop on Windows, [allow it](#allow-it-in-windows-firewall). Such a stream can stay in use for up to 45 minutes after you hide it. Let it end before you stop ResinHelm, otherwise it gets stuck.
 - **Stop ResinHelm normally,** with Ctrl+C or `docker compose down`. This closes the cameras, which can take up to 20 seconds.
 - **Browsers show about five cameras at once,** because they limit the connections to one address.
 
@@ -140,9 +153,9 @@ ResinHelm uses plain HTTP, so others on the same network could read the password
    docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt resinhelm-root.crt
    ```
 6. Install `resinhelm-root.crt` on each device, as described below. Until then the browser shows a warning.
-7. On the device, open `https://` and your address or name, without a port.
+7. On the device, open `https://` and your address or name, such as `https://192.168.1.50`. **Don't add `:4780`:** that port has no HTTPS.
 
-Caddy uses ports 80 and 443 (TCP) of the computer, so no other program can use them. You may have to allow both in its firewall. Port 80 only leads to HTTPS.
+Caddy uses ports 80 and 443 (TCP) of the computer, so no other program can use them. You may have to allow both in its firewall, on Windows [like this](#allow-it-in-windows-firewall). Port 80 only leads to HTTPS.
 
 #### Install the certificate on a device
 
