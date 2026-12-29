@@ -55,6 +55,14 @@ jobs:
           RESINHELM_HOST=0.0.0.0 docker compose up --detach --force-recreate
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-connrefused "http://$(hostname -I | cut -d ' ' -f 1):4780/api/v1/health"
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:4780/api/v1/printers)" = 401
+      - name: HTTPS is off by default, and works when it is on
+        env:
+          RESINHELM_NAME: resinhelm.test
+        run: |
+          test "$(docker compose ps --services)" = resinhelm
+          docker compose --profile https up --detach --force-recreate
+          bash .github/check-https.sh
+          docker compose --profile https rm --stop --force caddy
       - name: It stops by itself, without being ended by force
         run: |
           docker compose stop
@@ -67,5 +75,8 @@ jobs:
           docker compose up --detach --force-recreate
           curl --fail --silent --show-error --retry 10 --retry-delay 1 --retry-all-errors http://127.0.0.1:4780/api/v1/health
           docker compose port resinhelm 4780 | grep "^127.0.0.1:4780$"
+          RESINHELM_NAME=resinhelm.test docker compose --profile https up --detach
+          bash .github/check-https.sh
+          docker compose --profile https rm --stop --force caddy
       - if: always()
         run: docker compose logs

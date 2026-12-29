@@ -24,6 +24,8 @@ export class Viewers {
 
   /** Takes over a response until the viewer leaves. */
   add(response: ServerResponse, latest: Buffer | undefined): void {
+    // It has left already, and would never tell again.
+    if (response.destroyed) return;
     const viewer: Viewer = { response, full: false };
     this.viewers.add(viewer);
     const leave = () => {

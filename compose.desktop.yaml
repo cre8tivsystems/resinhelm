@@ -6,7 +6,7 @@ services:
       service: resinhelm
     # Docker Desktop runs containers in a virtual machine, so sharing the
     # "host" network would not reach this computer. The port is published instead.
-    network_mode: bridge
+    network_mode: !reset null
     ports:
       - "${RESINHELM_HOST:-127.0.0.1}:${RESINHELM_PORT:-4780}:4780"
       # Printers send their pictures here. Each open camera needs two ports.
@@ -17,5 +17,17 @@ services:
       RESINHELM_PORT: 4780
       RESINHELM_CAMERA_PORTS: 14780-14799
 
+  caddy:
+    extends:
+      file: compose.yaml
+      service: caddy
+    network_mode: !reset null
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      RESINHELM_UPSTREAM: resinhelm:4780
+
 volumes:
   data:
+  caddy:

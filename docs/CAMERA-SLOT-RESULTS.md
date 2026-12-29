@@ -21,7 +21,7 @@
 
 ## What this means for the camera
 
-1. **Give ffmpeg a timeout of 15 minutes (900 seconds).** 15 seconds causes the leak. 5 minutes survived a drop of 1 minute 44 seconds, and 15 minutes survived one of 8 minutes 39 seconds. We didn't look for the shortest timeout that works, and tested no longer drop.
+1. **Give ffmpeg a timeout of 15 minutes (900 seconds).** 15 seconds causes the leak. 5 minutes survived a drop of 1 minute 44 seconds, and 15 minutes survived one of 8 minutes 39 seconds. We didn't look for the shortest timeout that works, and tested no longer drop. ffmpeg can wait for up to three timeouts, so 45 minutes, if the pictures stop while it is still starting, even when asked to quit. It then still closes the stream properly. We saw this with ffmpeg 9.1, a fake camera and a timeout of 8 seconds.
 2. **Tell viewers that the picture is waiting,** because ffmpeg says nothing during a drop.
 3. **Restart ffmpeg when the printer has restarted.** Its old session is gone then, and it would wait for the whole timeout. A slot count of 0 while our stream is open shows this. This is a conclusion, not something we tested.
 4. **Always close ffmpeg by asking it to quit.** Ending it by force leaks a slot. A crash of ffmpeg or of ResinHelm should do the same, but we didn't test one.

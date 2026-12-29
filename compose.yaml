@@ -15,5 +15,20 @@ services:
     volumes:
       - data:/data
 
+  # HTTPS. Starts only with COMPOSE_PROFILES=https.
+  caddy:
+    image: caddy:2-alpine
+    profiles: [https]
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      RESINHELM_NAME: ${RESINHELM_NAME:-localhost}
+      RESINHELM_UPSTREAM: 127.0.0.1:${RESINHELM_PORT:-4780}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Holds the key of its certificates, so keep it private.
+      - caddy:/data
+
 volumes:
   data:
+  caddy:
